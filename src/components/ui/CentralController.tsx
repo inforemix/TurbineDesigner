@@ -257,7 +257,7 @@ export default function CentralController() {
   const indigoColor = isLight ? '#4f46e5' : '#818cf8'
 
   return (
-    <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex flex-col items-center gap-1 max-w-[calc(100vw-1rem)]">
+    <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex flex-col items-center gap-1 max-w-[calc(100vw-1rem)]">
       {/* Toggle pill */}
       <button
         onClick={() => setCollapsed(v => !v)}
