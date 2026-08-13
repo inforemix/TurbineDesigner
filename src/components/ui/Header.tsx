@@ -38,7 +38,7 @@ export default function Header() {
           variant="outline"
           className="text-xs px-2 h-6 border-teal/30 text-teal bg-teal/10 font-semibold hidden sm:flex"
         >
-          v1.0
+          v1.1
         </Badge>
       </div>
 

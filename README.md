@@ -1,4 +1,4 @@
-# TurbineDesigner v1
+# TurbineDesigner v1.1
 
 An interactive 3D designer for Vertical-Axis Wind Turbine (VAWT) visualization and optimization. This application allows engineers and designers to experiment with blade geometry, airfoil profiles, and turbine configurations in real-time with dynamic physics calculations.
 

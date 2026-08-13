@@ -1,4 +1,4 @@
-import { useRef, useCallback, useState } from 'react'
+import { useRef, useCallback, useEffect, useState } from 'react'
 import { useTurbineStore } from '../../stores/turbineStore'
 import { useThemeStore } from '../../stores/themeStore'
 
@@ -240,6 +240,24 @@ export default function CentralController() {
   const isLight = theme === 'light'
 
   const [collapsed, setCollapsed] = useState(false)
+  const [autoCompact, setAutoCompact] = useState(false)
+  const userCollapsedRef = useRef(false)
+
+  useEffect(() => {
+    const syncCompactState = () => {
+      const shouldCollapse = window.innerHeight < 700 || (window.innerWidth < 768 && window.innerHeight < 760)
+      setAutoCompact(shouldCollapse)
+      if (shouldCollapse) {
+        setCollapsed(true)
+      } else {
+        setCollapsed(userCollapsedRef.current)
+      }
+    }
+
+    syncCompactState()
+    window.addEventListener('resize', syncCompactState)
+    return () => window.removeEventListener('resize', syncCompactState)
+  }, [])
 
   const panelBg = isLight ? 'rgba(255,255,255,0.97)' : 'rgba(8,12,22,0.96)'
   const panelBorder = isLight ? '1px solid rgba(13,148,136,0.25)' : '1px solid rgba(45,212,191,0.12)'
@@ -260,11 +278,19 @@ export default function CentralController() {
     <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex flex-col items-center gap-1 max-w-[calc(100vw-1rem)]">
       {/* Toggle pill */}
       <button
-        onClick={() => setCollapsed(v => !v)}
+        onClick={() => {
+          if (autoCompact) return
+          setCollapsed(v => {
+            const next = !v
+            userCollapsedRef.current = next
+            return next
+          })
+        }}
         className="h-8 px-4 rounded-full text-xs uppercase tracking-widest font-semibold transition-all flex items-center"
         style={{ background: pillBg, color: pillColor, border: pillBorder }}
+        title={autoCompact ? 'Controls are collapsed automatically on short screens' : 'Toggle controls'}
       >
-        {collapsed ? '▴ controls' : '▾ controls'}
+        {autoCompact ? '▴ compact' : collapsed ? '▴ controls' : '▾ controls'}
       </button>
 
       {/* Main controller panel */}

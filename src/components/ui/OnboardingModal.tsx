@@ -30,7 +30,7 @@ export default function OnboardingModal() {
 
   const steps = [
     {
-      title: '🌀 Welcome to TurbineDesigner v1',
+      title: '🌀 Welcome to TurbineDesigner v1.1',
       description: 'An interactive tool for designing and simulating vertical-axis wind turbines (VAWTs)',
       tips: [
         'Create custom blade geometries',

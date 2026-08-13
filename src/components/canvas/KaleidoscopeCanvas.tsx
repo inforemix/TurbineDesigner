@@ -159,6 +159,8 @@ import { usePuzzleStore } from '../../stores/puzzleStore'
 import MiniTurbineViewer from '../viewer/MiniTurbineViewer'
 
 const MAX_POINTS = 20
+const FIRST_DRAW_GUIDE_KEY = 'turbine-designer-first-draw-guide-complete'
+const FIRST_DRAW_LANE_HEIGHT_RATIO = 0.56
 
 /* ------------------------------------------------------------------ */
 /*  Shape presets                                                       */
@@ -476,10 +478,16 @@ export default function KaleidoscopeCanvas() {
   const timeRef = useRef(0)
   const [showMiniPreview, setShowMiniPreview] = useState(true)
   const [showShapes, setShowShapes] = useState(false)
+  const [firstDrawGuideActive, setFirstDrawGuideActive] = useState(() => {
+    try { return localStorage.getItem(FIRST_DRAW_GUIDE_KEY) !== 'true' } catch { return true }
+  })
+  const [guideNudge, setGuideNudge] = useState(false)
   const rawPointsRef = useRef<Vec2[]>([])
   const rawPixelPreviewRef = useRef<Vec2[]>([])
   const undoPushedRef = useRef(false)
   const mousePxRef = useRef<Vec2 | null>(null)
+  const firstDrawGuideActiveRef = useRef(firstDrawGuideActive)
+  const guideNudgeRef = useRef(guideNudge)
   // Stores the closest hit on the blade curve for insert-on-click
   const curveHoverRef = useRef<CurveHit | null>(null)
 
@@ -503,6 +511,22 @@ export default function KaleidoscopeCanvas() {
   const snapVal = useCallback((v: number) => {
     return snapToGrid ? Math.round(v / 0.05) * 0.05 : v
   }, [snapToGrid])
+
+  useEffect(() => {
+    firstDrawGuideActiveRef.current = firstDrawGuideActive
+  }, [firstDrawGuideActive])
+
+  useEffect(() => {
+    guideNudgeRef.current = guideNudge
+  }, [guideNudge])
+
+  const completeFirstDrawGuide = useCallback(() => {
+    if (!firstDrawGuideActiveRef.current) return
+    try { localStorage.setItem(FIRST_DRAW_GUIDE_KEY, 'true') } catch { /* ignore */ }
+    firstDrawGuideActiveRef.current = false
+    setFirstDrawGuideActive(false)
+    setGuideNudge(false)
+  }, [])
 
   // Keyboard shortcuts for undo/redo + Escape to deselect
   useEffect(() => {
@@ -558,6 +582,38 @@ export default function KaleidoscopeCanvas() {
     }
   }, [snapVal])
 
+  const getFirstDrawLane = (canvas: HTMLCanvasElement) => {
+    const { cx, cy, radius } = cssScale(canvas)
+    return {
+      x: cx,
+      y: cy,
+      width: radius,
+      height: radius * FIRST_DRAW_LANE_HEIGHT_RATIO,
+      cx,
+      cy,
+      radius,
+    }
+  }
+
+  const isInFirstDrawLane = useCallback((px: Vec2, canvas: HTMLCanvasElement): boolean => {
+    const lane = getFirstDrawLane(canvas)
+    const hubAllowance = 18
+    const nearHub = Math.hypot(px.x - lane.cx, px.y - lane.cy) <= hubAllowance
+    return nearHub || (
+      px.x >= lane.x &&
+      px.x <= lane.x + lane.width &&
+      px.y >= lane.y &&
+      px.y <= lane.y + lane.height
+    )
+  }, [])
+
+  const rejectOutsideFirstDrawLane = useCallback((px: Vec2, canvas: HTMLCanvasElement): boolean => {
+    if (!firstDrawGuideActiveRef.current || isInFirstDrawLane(px, canvas)) return false
+    setGuideNudge(true)
+    window.setTimeout(() => setGuideNudge(false), 1100)
+    return true
+  }, [isInFirstDrawLane])
+
   const findNearestPoint = useCallback((px: Vec2, canvas: HTMLCanvasElement): number | null => {
     const { cx, cy, radius } = cssScale(canvas)
     const threshold = 18
@@ -605,9 +661,12 @@ export default function KaleidoscopeCanvas() {
     const canvas = canvasRef.current
     if (!canvas) return
 
+    if (rejectOutsideFirstDrawLane(px, canvas)) return
+
     // Check bezier handle hit first (higher priority — only when a point is selected)
     const nearHandle = findNearestHandle(px, canvas)
     if (nearHandle !== null) {
+      completeFirstDrawGuide()
       pushUndo()
       undoPushedRef.current = true
       setDragHandle(nearHandle)
@@ -619,12 +678,14 @@ export default function KaleidoscopeCanvas() {
 
     if (nearIdx !== null) {
       // Click on existing point: select it and start drag
+      completeFirstDrawGuide()
       pushUndo()
       undoPushedRef.current = true
       setSelectedPointIdx(nearIdx)
       setDragIndex(nearIdx)
     } else if (curveHoverRef.current !== null) {
       // Click on curve → insert new point, select it, and immediately drag it
+      completeFirstDrawGuide()
       pushUndo()
       undoPushedRef.current = true
       const { normPt, insertIdx } = curveHoverRef.current
@@ -647,7 +708,7 @@ export default function KaleidoscopeCanvas() {
       rawPointsRef.current = [pt]
       rawPixelPreviewRef.current = [px]
     }
-  }, [findNearestPoint, findNearestHandle, pixelToNormalized, pushUndo, setBladePoints])
+  }, [findNearestPoint, findNearestHandle, pixelToNormalized, pushUndo, setBladePoints, completeFirstDrawGuide, rejectOutsideFirstDrawLane])
 
   const handleMove = useCallback((px: Vec2) => {
     const canvas = canvasRef.current
@@ -673,6 +734,11 @@ export default function KaleidoscopeCanvas() {
       }
       updateBladePoint(dragIndex, updated)
     } else if (isDrawing) {
+      if (firstDrawGuideActiveRef.current && !isInFirstDrawLane(px, canvas)) {
+        setGuideNudge(true)
+        window.setTimeout(() => setGuideNudge(false), 1100)
+        return
+      }
       const norm = pixelToNormalized(px, canvas)
       const pt: Vec2 = {
         x: Math.max(0, Math.min(1, norm.x)),
@@ -687,7 +753,7 @@ export default function KaleidoscopeCanvas() {
         }
       }
     }
-  }, [dragIndex, isDrawing, pixelToNormalized, updateBladePoint, snapVal])
+  }, [dragIndex, isDrawing, pixelToNormalized, updateBladePoint, snapVal, isInFirstDrawLane])
 
   const handleUp = useCallback(() => {
     if (dragHandle !== null) {
@@ -710,10 +776,12 @@ export default function KaleidoscopeCanvas() {
 
       simplified.sort((a, b) => a.x - b.x)
       setBladePoints(simplified)
+      completeFirstDrawGuide()
     } else if (isDrawing && rawPointsRef.current.length > 0) {
       const pts = [...useTurbineStore.getState().bladePoints, ...rawPointsRef.current]
       const sorted = pts.sort((a, b) => a.x - b.x)
       setBladePoints(sorted)
+      completeFirstDrawGuide()
     }
 
     rawPointsRef.current = []
@@ -721,7 +789,7 @@ export default function KaleidoscopeCanvas() {
     setIsDrawing(false)
     setDragIndex(null)
     undoPushedRef.current = false
-  }, [isDrawing, dragHandle, setBladePoints])
+  }, [isDrawing, dragHandle, setBladePoints, completeFirstDrawGuide])
 
   // Right-click: reset handle if near one, otherwise delete point
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
@@ -771,6 +839,7 @@ export default function KaleidoscopeCanvas() {
       e.preventDefault()
       const px = getCanvasCoords(e, canvas)
       if (!px) return
+      if (rejectOutsideFirstDrawLane(px, canvas)) return
       const nearIdx = findNearestPoint(px, canvas)
       if (nearIdx !== null) {
         pushUndo()
@@ -806,6 +875,11 @@ export default function KaleidoscopeCanvas() {
           y: Math.max(0, Math.min(0.5, Math.abs(sv((px.y - cy) / radius)))),
         })
       } else if (currentIsDrawing) {
+        if (firstDrawGuideActiveRef.current && !isInFirstDrawLane(px, canvas)) {
+          setGuideNudge(true)
+          window.setTimeout(() => setGuideNudge(false), 1100)
+          return
+        }
         const norm = pixelToNormalized(px, canvas)
         const pt: Vec2 = {
           x: Math.max(0, Math.min(1, norm.x)),
@@ -832,9 +906,11 @@ export default function KaleidoscopeCanvas() {
         if (simplified.length > MAX_POINTS) simplified = simplifyRDP(smoothPts, 0.04)
         simplified.sort((a, b) => a.x - b.x)
         setBladePoints(simplified)
+        completeFirstDrawGuide()
       } else if (isDrawingRef.current && rawPointsRef.current.length > 0) {
         const pts = [...useTurbineStore.getState().bladePoints, ...rawPointsRef.current]
         setBladePoints(pts.sort((a, b) => a.x - b.x))
+        completeFirstDrawGuide()
       }
 
       rawPointsRef.current = []
@@ -855,7 +931,7 @@ export default function KaleidoscopeCanvas() {
       canvas.removeEventListener('touchend', onTouchEnd)
       canvas.removeEventListener('touchcancel', onTouchEnd)
     }
-  }, [getCanvasCoords, findNearestPoint, pixelToNormalized, updateBladePoint, setBladePoints, pushUndo])
+  }, [getCanvasCoords, findNearestPoint, pixelToNormalized, updateBladePoint, setBladePoints, pushUndo, rejectOutsideFirstDrawLane, isInFirstDrawLane, completeFirstDrawGuide])
 
   const dragIndexRef = useRef(dragIndex)
   const isDrawingRef = useRef(isDrawing)
@@ -1264,6 +1340,72 @@ export default function KaleidoscopeCanvas() {
       ctx.arc(cx, cy, 3, 0, Math.PI * 2)
       ctx.fill()
 
+      if (firstDrawGuideActiveRef.current) {
+        const laneX = cx
+        const laneY = cy
+        const laneW = radius
+        const laneH = radius * FIRST_DRAW_LANE_HEIGHT_RATIO
+        const rr = Math.min(22, laneH * 0.28)
+        const pulse = 0.5 + Math.sin(timeRef.current * 3) * 0.5
+        const rejected = guideNudgeRef.current
+
+        ctx.save()
+        ctx.fillStyle = theme.isLight ? 'rgba(248,250,252,0.76)' : 'rgba(2,6,23,0.72)'
+        ctx.fillRect(0, 0, w, laneY)
+        ctx.fillRect(0, laneY, laneX, h - laneY)
+        ctx.fillRect(laneX + laneW, laneY, w - laneX - laneW, h - laneY)
+        ctx.fillRect(laneX, laneY + laneH, laneW, h - laneY - laneH)
+
+        ctx.fillStyle = theme.isLight ? 'rgba(15,23,42,0.34)' : 'rgba(226,232,240,0.34)'
+        ctx.font = '700 10px system-ui'
+        ctx.textAlign = 'center'
+        ctx.fillText('inactive area', Math.max(52, laneX * 0.5), Math.max(28, laneY + 30))
+
+        ctx.beginPath()
+        ctx.roundRect(laneX + 3, laneY + 3, laneW - 6, laneH - 6, rr)
+        ctx.fillStyle = theme.isLight ? 'rgba(45,212,191,0.08)' : 'rgba(45,212,191,0.10)'
+        ctx.fill()
+        ctx.strokeStyle = rejected ? 'rgba(248,113,113,0.94)' : `rgba(251,191,36,${0.72 + pulse * 0.2})`
+        ctx.lineWidth = rejected ? 3 : 2
+        ctx.setLineDash([9, 7])
+        ctx.stroke()
+        ctx.setLineDash([])
+
+        ctx.beginPath()
+        ctx.arc(laneX, laneY, 16 + pulse * 4, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(251,191,36,0.14)'
+        ctx.fill()
+        ctx.beginPath()
+        ctx.arc(laneX, laneY, 5, 0, Math.PI * 2)
+        ctx.fillStyle = '#fbbf24'
+        ctx.fill()
+
+        const arrowY = laneY + laneH * 0.5
+        const arrowStartX = laneX + laneW * 0.12
+        const arrowEndX = laneX + laneW * 0.82
+        ctx.strokeStyle = `rgba(251,191,36,${0.55 + pulse * 0.25})`
+        ctx.lineWidth = 3
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.moveTo(arrowStartX, arrowY)
+        ctx.quadraticCurveTo(laneX + laneW * 0.45, laneY + laneH * 0.18, arrowEndX, arrowY)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.moveTo(arrowEndX - 12, arrowY - 8)
+        ctx.lineTo(arrowEndX, arrowY)
+        ctx.lineTo(arrowEndX - 13, arrowY + 7)
+        ctx.stroke()
+
+        ctx.font = '700 12px system-ui'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = theme.isLight ? 'rgba(15,23,42,0.86)' : 'rgba(226,232,240,0.92)'
+        ctx.fillText(rejected ? 'Use the highlighted blade lane' : 'Draw only inside this blade lane', laneX + laneW * 0.5, Math.max(24, laneY - 18))
+        ctx.font = '10px system-ui'
+        ctx.fillStyle = theme.isLight ? 'rgba(71,85,105,0.78)' : 'rgba(148,163,184,0.88)'
+        ctx.fillText('Start on the yellow hub, sweep to the right', laneX + laneW * 0.5, Math.max(40, laneY - 4))
+        ctx.restore()
+      }
+
       // ── Bloom tier indicator ring ─────────────────────────────────────────
       const tier = store.bloomTier
       const tierColors: Record<string, string> = {
@@ -1337,6 +1479,18 @@ export default function KaleidoscopeCanvas() {
         onMouseLeave={handlePointerLeave}
         onContextMenu={handleContextMenu}
       />
+
+      {firstDrawGuideActive && (
+        <div className="absolute top-[6.5rem] left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center gap-2 px-3">
+          <div className={`rounded-lg border px-3 py-2 text-center text-xs font-semibold shadow-xl backdrop-blur-md transition-all ${
+            guideNudge
+              ? 'border-amber-400/70 bg-amber-400/18 text-amber-200 scale-[1.03]'
+              : 'border-teal/35 bg-surface/86 text-text-dim'
+          }`}>
+            Draw in the highlighted lane from the hub to the right
+          </div>
+        </div>
+      )}
 
       {/* Canvas toolbar — bottom left */}
       <div className="absolute bottom-10 left-3 flex flex-wrap items-center gap-1.5 pointer-events-auto z-10 max-w-[calc(100vw-6rem)]">

@@ -1,8 +1,8 @@
-# TurbineDesigner v1 - Specification
+# TurbineDesigner v1.1 - Specification
 
 ## Overview
 
-TurbineDesigner v1 is an interactive 3D web-based design tool for Vertical-Axis Wind Turbines (VAWT). It provides real-time visualization, aerodynamic simulation, and parametric design capabilities for engineers and educators.
+TurbineDesigner v1.1 is an interactive 3D web-based design tool for Vertical-Axis Wind Turbines (VAWT). It provides real-time visualization, aerodynamic simulation, and parametric design capabilities for engineers and educators.
 
 ## Core Features
 
