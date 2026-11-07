@@ -12,10 +12,12 @@ interface Props {
   label?: string
 }
 
-const W = 160
-const H = 64
-const PAD = 8
-const HIT = 7
+const W = 260
+const H = 136
+const PAD = 14
+const HIT = 16
+const MAX_POINTS = 8
+const MIN_SPACING = 0.04
 
 function ptToSVG(pt: Vec2, yMin: number, yMax: number): [number, number] {
   const x = PAD + pt.x * (W - PAD * 2)
@@ -48,6 +50,7 @@ export default function DistributionEditor({
   const svgRef = useRef<SVGSVGElement>(null)
   const dragging = useRef<number | null>(null)
   const [dragIdx, setDragIdx] = useState<number | null>(null)
+  const [hoverIdx, setHoverIdx] = useState(-1)
   const { theme } = useThemeStore()
   const isLight = theme === 'light'
 
@@ -73,40 +76,46 @@ export default function DistributionEditor({
     const [sx, sy] = clientToSVG({ clientX, clientY }, rect)
     for (let i = 0; i < points.length; i++) {
       const [cx, cy] = ptToSVG(points[i], yMin, yMax)
-      if (Math.hypot(sx - cx, sy - cy) <= HIT) return i
+      if (Math.hypot((sx - cx) * rect.width / W, (sy - cy) * rect.height / H) <= HIT) return i
     }
     return -1
   }, [points, yMin, yMax])
 
-  const onMouseDown = useCallback((e: React.MouseEvent) => {
+  const onPointerDown = useCallback((e: React.PointerEvent<SVGSVGElement>) => {
+    if (!e.isPrimary || e.button !== 0) return
     e.preventDefault()
-    const hit = getHitIdx(e.clientX, e.clientY)
-    if (hit >= 0) {
-      dragging.current = hit
-      setDragIdx(hit)
-      return
+    let index = getHitIdx(e.clientX, e.clientY)
+    if (index < 0) {
+      if (points.length >= MAX_POINTS) return
+      const [sx, sy] = clientToSVG(e, e.currentTarget.getBoundingClientRect())
+      const point = svgToPt(sx, sy, yMin, yMax)
+      if (points.some(existing => Math.abs(existing.x - point.x) < MIN_SPACING)) return
+      const next = [...points, point].sort((a, b) => a.x - b.x)
+      index = next.indexOf(point)
+      onChange(next)
     }
-    // Add point (max 4)
-    if (points.length >= 4) return
-    const rect = svgRef.current!.getBoundingClientRect()
-    const [sx, sy] = clientToSVG(e, rect)
-    const newPt = svgToPt(sx, sy, yMin, yMax)
-    onChange([...points, newPt].sort((a, b) => a.x - b.x))
+    e.currentTarget.setPointerCapture(e.pointerId)
+    dragging.current = index
+    setDragIdx(index)
   }, [getHitIdx, points, yMin, yMax, onChange])
 
-  const onMouseMove = useCallback((e: React.MouseEvent) => {
-    if (dragging.current === null) return
+  const onPointerMove = useCallback((e: React.PointerEvent<SVGSVGElement>) => {
+    if (!e.isPrimary) return
+    if (dragging.current === null) {
+      setHoverIdx(getHitIdx(e.clientX, e.clientY))
+      return
+    }
     const idx = dragging.current
     const rect = svgRef.current!.getBoundingClientRect()
     const [sx, sy] = clientToSVG(e, rect)
     const updated = svgToPt(sx, sy, yMin, yMax)
-    const xMin = idx === 0 ? 0 : points[idx - 1].x + 0.05
-    const xMax = idx === points.length - 1 ? 1 : points[idx + 1].x - 0.05
+    const xMin = idx === 0 ? 0 : points[idx - 1].x + MIN_SPACING
+    const xMax = idx === points.length - 1 ? 1 : points[idx + 1].x - MIN_SPACING
     const newPt: Vec2 = { x: Math.max(xMin, Math.min(xMax, updated.x)), y: updated.y }
     onChange(points.map((p, i) => (i === idx ? newPt : p)))
-  }, [points, yMin, yMax, onChange])
+  }, [points, yMin, yMax, onChange, getHitIdx])
 
-  const onMouseUp = useCallback(() => {
+  const onPointerUp = useCallback(() => {
     dragging.current = null
     setDragIdx(null)
   }, [])
@@ -134,13 +143,15 @@ export default function DistributionEditor({
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
         width="100%"
         height={H}
-        style={{ display: 'block', cursor: 'crosshair', borderRadius: 4 }}
-        onMouseDown={onMouseDown}
-        onMouseMove={onMouseMove}
-        onMouseUp={onMouseUp}
-        onMouseLeave={onMouseUp}
+        style={{ display: 'block', cursor: dragIdx !== null ? 'grabbing' : hoverIdx >= 0 ? 'grab' : 'crosshair', borderRadius: 6, touchAction: 'none' }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onLostPointerCapture={onPointerUp}
+        onPointerLeave={() => setHoverIdx(-1)}
         onContextMenu={onContextMenu}
       >
         {/* Background */}
@@ -174,12 +185,12 @@ export default function DistributionEditor({
         {coords.map(([cx, cy], i) => (
           <g key={i}>
             {/* Outer ring */}
-            <circle cx={cx} cy={cy} r={5} fill={bgColor} />
+            <circle cx={cx} cy={cy} r={8} fill={bgColor} />
             {/* Filled dot */}
             <circle
               cx={cx}
               cy={cy}
-              r={4}
+              r={dragIdx === i || hoverIdx === i ? 7 : 6}
               fill={dragIdx === i ? (isLight ? '#0f172a' : '#ffffff') : accent}
               stroke={bgColor}
               strokeWidth={1}
@@ -187,8 +198,11 @@ export default function DistributionEditor({
           </g>
         ))}
       </svg>
-      <span className="text-[9px] text-muted-foreground text-center">
-        Drag handles · Click to add · Right-click to remove
+      <div className="flex justify-between px-1 text-[10px] font-medium text-muted-foreground">
+        <span>Base</span><span>Tip</span>
+      </div>
+      <span className="text-[10px] text-muted-foreground text-center">
+        Drag to shape · Click to add · Right-click to remove
       </span>
     </div>
   )

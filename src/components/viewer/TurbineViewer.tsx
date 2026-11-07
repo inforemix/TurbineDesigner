@@ -1,10 +1,11 @@
-import { useRef, useMemo, useCallback, useState } from 'react'
+import { useRef, useMemo, useCallback, useState, useEffect } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, ContactShadows, Float, Sky } from '@react-three/drei'
 import * as THREE from 'three'
+import { createDetailMesh, type DetailLayer } from '../../utils/sculptureDetails'
 import { useTurbineStore, MATERIAL_PRESETS, type MaterialPreset, DEFAULT_BAMBOO_CONFIG, DEFAULT_QUANTUM_CONFIG, SKY_PRESETS } from '../../stores/turbineStore'
 import { useThemeStore } from '../../stores/themeStore'
-import { catmullRomSplineWithHandles } from '../../utils/spline'
+import { catmullRomSplineWithHandles, sampleCurve } from '../../utils/spline'
 import { resolveProfileData, halfThickNorm } from '../../utils/airfoil'
 import SceneControls from './SceneControls'
 import PhysicsDashboardCompact from '../ui/PhysicsDashboardCompact'
@@ -377,6 +378,15 @@ const QUANTUM_FRAG = /* glsl */`
   }
 `
 
+function SculptureDetail({ layer, height }: { layer: DetailLayer; height: number }) {
+  const mesh = useMemo(() => createDetailMesh(layer, height), [layer, height])
+  useEffect(() => () => {
+    mesh.geometry.dispose()
+    mesh.material.dispose()
+  }, [mesh])
+  return <primitive object={mesh} />
+}
+
 function TurbineMesh() {
   const groupRef = useRef<THREE.Group>(null)
   const shaftRef = useRef<THREE.Mesh>(null)
@@ -392,7 +402,7 @@ function TurbineMesh() {
   const wireframeOpacity = useRef(0.8)
 
   const {
-    bladePoints, bladeHandles, bladeCount, height, twist, taper, thickness,
+    bladePoints, bladeHandles, bladeCount, height, twist, taper, thickness, detailLayers,
     windSpeed, isSpinning, symmetryMode, materialPreset, materialOverrides,
     isTransitioning, transitionProgress, curveSmoothing,
     chordCurve, twistCurve, bladeSections,
@@ -452,8 +462,8 @@ function TurbineMesh() {
             sectionTaperScale = loSec.taperScale + (hiSec.taperScale - loSec.taperScale) * t
           }
 
-          const twistAngle = (twist * hFrac + sectionTwistOffset) * (Math.PI / 180)
-          const taperScale = (1.0 - taper * Math.abs(hFrac - 0.5) * 2) * sectionTaperScale
+          const twistAngle = (twist * hFrac + sectionTwistOffset + (twistCurve.length ? sampleCurve(twistCurve, hFrac) * 90 : 0)) * (Math.PI / 180)
+          const taperScale = (1.0 - taper * Math.abs(hFrac - 0.5) * 2) * sectionTaperScale * sampleCurve(chordCurve, hFrac)
           const helicalOffset = isHelical ? hFrac * Math.PI * 0.5 : 0
           const totalTwist = twistAngle + helicalOffset
           const cosT = Math.cos(totalTwist), sinT = Math.sin(totalTwist)
@@ -672,7 +682,7 @@ function TurbineMesh() {
     }
 
     // Staggered reveal animation
-    if (isTransitioning || transitionProgress < 1) {
+    if (isTransitioning) {
       const tp = transitionProgress
 
       const shaftT = Math.max(0, Math.min(1, tp / 0.5))
@@ -693,7 +703,7 @@ function TurbineMesh() {
       if (shaftRef.current) {
         const s = shaftReveal.current
         shaftRef.current.scale.setScalar(Math.max(0.001, s))
-        shaftRef.current.position.y = (1 - s) * -0.3
+        shaftRef.current.position.y = height * 0.65 - (1 - s) * 0.3
       }
 
       bladeRefs.current.forEach((mesh, i) => {
@@ -713,7 +723,7 @@ function TurbineMesh() {
     } else {
       if (shaftRef.current) {
         shaftRef.current.scale.setScalar(1)
-        shaftRef.current.position.y = 0
+        shaftRef.current.position.y = height * 0.65
       }
       bladeRefs.current.forEach(m => { if (m) m.scale.setScalar(1) })
       if (strutGroupRef.current) {
@@ -738,6 +748,7 @@ function TurbineMesh() {
   return (
     <>
       <group ref={groupRef}>
+        {detailLayers.map(layer => <SculptureDetail key={layer.id} layer={layer} height={height} />)}
         {/* Central shaft */}
         <mesh ref={shaftRef} position={[0, height * 0.65, 0]} material={strutMaterial}>
           <cylinderGeometry args={[0.04, 0.04, height * 1.3, 16]} />
@@ -1081,7 +1092,10 @@ function SmartOrbitControls({ isTransitioning }: { isTransitioning: boolean }) {
   )
 }
 
-export default function TurbineViewer() {
+export default function TurbineViewer({ core = false, active = true }: {
+  core?: boolean
+  active?: boolean
+}) {
   const { isTransitioning } = useTurbineStore()
   const { theme } = useThemeStore()
   const isLight = theme === 'light'
@@ -1100,6 +1114,7 @@ export default function TurbineViewer() {
   return (
     <div className="w-full h-full relative">
       <Canvas
+        frameloop={active ? 'always' : 'demand'}
         camera={{ position: [1.8, 1.6, 1.8], fov: 45, near: 0.01, far: 500 }}
         gl={glConfig}
         shadows="soft"
@@ -1141,13 +1156,13 @@ export default function TurbineViewer() {
         <GroundPlane />
         <ContactShadows position={[0, 0, 0]} opacity={0.5} scale={6} blur={2} far={4} color="#1a3d08" />
 
-        <SmartOrbitControls isTransitioning={isTransitioning} />
+        {active && <SmartOrbitControls isTransitioning={isTransitioning} />}
       </Canvas>
 
       {/* Scene controls icon — top-left overlay */}
       <SceneControls />
       {/* Physics dashboard icon — top-right overlay */}
-      <PhysicsDashboardCompact />
+      {!core && <PhysicsDashboardCompact />}
     </div>
   )
 }

@@ -67,6 +67,7 @@ async function handleExportGLB() {
   const { generateTurbineMesh, exportToGLB } = await import('../../utils/meshGenerator')
   const store = useTurbineStore.getState()
   const group = generateTurbineMesh({
+    detailLayers: store.detailLayers,
     bladePoints: store.bladePoints,
     bladeHandles: store.bladeHandles,
     bladeCount: store.bladeCount,
@@ -77,6 +78,8 @@ async function handleExportGLB() {
     symmetryMode: store.symmetryMode,
     curveSmoothing: store.curveSmoothing,
     bladeSections: store.bladeSections,
+    chordCurve: store.chordCurve,
+    twistCurve: store.twistCurve,
     airfoilPreset: store.airfoilPreset,
     customNacaM: store.customNacaM,
     customNacaP: store.customNacaP,
@@ -111,10 +114,8 @@ export default function ParameterPanel() {
   const {
     bladeCount, setBladeCount,
     windSpeed, setWindSpeed,
-    height, setHeight,
     twist: _twist, setTwist: _setTwist,
     taper: _taper, setTaper: _setTaper,
-    thickness, setThickness,
     bloomTier, estimatedCp, powerOutput,
     isSpinning, setIsSpinning,
     symmetryMode, setSymmetryMode,
@@ -125,8 +126,6 @@ export default function ParameterPanel() {
     quantumConfig, setQuantumConfig,
     curveSmoothing, setCurveSmoothing,
     mode,
-    chordCurve, setChordCurve,
-    twistCurve, setTwistCurve,
     parametricMode, setParametricMode,
     parametricCamber, parametricCamberPeak, parametricLeRadius, parametricTrailingSweep,
     setParametric,
@@ -277,31 +276,8 @@ export default function ParameterPanel() {
         <ParamSlider label="Wind Speed" value={windSpeed} min={0} max={25} step={0.5} onChange={setWindSpeed} unit=" m/s" />
       </div>
 
-      {/* ── Extrusion ─────────────────────────────────────────────────── */}
       <Separator className="bg-border/20 my-3" />
-      <div className="pt-2">
-        <Label className="text-xs uppercase tracking-wider text-muted-foreground mb-3 block font-semibold">Extrusion</Label>
-        <div className="flex flex-col gap-3">
-          <ParamSlider label="Height" value={height} min={0.5} max={3} step={0.1} onChange={setHeight} unit="m" />
-          <ParamSlider label="Thickness" value={thickness} min={0.02} max={0.2} step={0.01} onChange={setThickness} />
-          <DistributionEditor
-            label="Chord Distribution"
-            points={chordCurve}
-            onChange={setChordCurve}
-            yMin={0.1} yMax={1.5}
-            color="#2dd4bf"
-            colorLight="#0d9488"
-          />
-          <DistributionEditor
-            label="Twist Distribution"
-            points={twistCurve}
-            onChange={setTwistCurve}
-            yMin={0} yMax={1}
-            color="#a78bfa"
-            colorLight="#7c3aed"
-          />
-        </div>
-      </div>
+      <ExtrusionControls />
 
       {/* ── Material (view mode only) ─────────────────────────────────── */}
       {mode === 'view' && (
@@ -664,5 +640,38 @@ export default function ParameterPanel() {
         </>
       )}
     </div>
+  )
+}
+
+export function ExtrusionControls() {
+  const {
+    height, setHeight, thickness, setThickness,
+    chordCurve, setChordCurve, twistCurve, setTwistCurve,
+  } = useTurbineStore()
+
+  return (
+      <div className="pt-2">
+        <Label className="text-xs uppercase tracking-wider text-muted-foreground mb-3 block font-semibold">Extrusion</Label>
+        <div className="flex flex-col gap-3">
+          <ParamSlider label="Height" value={height} min={0.5} max={3} step={0.1} onChange={setHeight} unit="m" />
+          <ParamSlider label="Thickness" value={thickness} min={0.02} max={0.2} step={0.01} onChange={setThickness} />
+          <DistributionEditor
+            label="Chord Distribution"
+            points={chordCurve}
+            onChange={setChordCurve}
+            yMin={0.1} yMax={1.5}
+            color="#2dd4bf"
+            colorLight="#0d9488"
+          />
+          <DistributionEditor
+            label="Twist Distribution"
+            points={twistCurve}
+            onChange={setTwistCurve}
+            yMin={0} yMax={1}
+            color="#a78bfa"
+            colorLight="#7c3aed"
+          />
+        </div>
+      </div>
   )
 }

@@ -8,21 +8,13 @@ import { Sun, Moon } from 'lucide-react'
 import SavePanel from './SavePanel'
 
 export default function Header() {
-  const { mode, setMode, bloomTier, savedDesigns } = useTurbineStore()
+  const { mode, setMode, savedDesigns } = useTurbineStore()
   const [showSave, setShowSave] = useState(false)
   const { theme, toggleTheme } = useThemeStore()
 
-  const tierGlow: Record<string, string> = {
-    dormant: '',
-    seedling: '0 0 20px rgba(45,212,191,0.15)',
-    flourishing: '0 0 20px rgba(251,191,36,0.15)',
-    radiant: '0 0 25px rgba(244,114,182,0.2)',
-  }
-
   return (
     <header
-      className="h-14 shrink-0 flex items-center justify-between px-6 border-b border-border bg-card backdrop-blur-md z-40"
-      style={{ boxShadow: tierGlow[bloomTier] || 'none' }}
+      className="h-14 shrink-0 flex items-center justify-between px-2 sm:px-6 border-b border-border bg-card backdrop-blur-md z-40"
     >
       {/* ── Logo ──────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-3 min-w-0">
@@ -31,43 +23,34 @@ export default function Header() {
             <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
           </svg>
         </div>
-        <span className="text-base font-bold tracking-tight text-foreground hidden sm:block">
+        <span className="text-base font-bold tracking-tight text-foreground hidden md:block">
           Turbine<span className="text-teal">Designer</span>
         </span>
         <Badge
           variant="outline"
-          className="text-xs px-2 h-6 border-teal/30 text-teal bg-teal/10 font-semibold hidden sm:flex"
+          className="text-xs px-2 h-6 border-teal/30 text-teal bg-teal/10 font-semibold hidden lg:flex"
         >
           v1.1
         </Badge>
       </div>
 
-      {/* ── Mode Toggle ───────────────────────────────────────────────── */}
-      <div className="flex items-center bg-background rounded-lg border border-border p-1 gap-0.5">
+      <nav aria-label="Design views" className="flex items-center gap-0.5 rounded-lg border border-border bg-background p-0.5 sm:p-1">
         {([
-          { value: 'draw', label: 'Draw', dot: null },
-          { value: 'side', label: 'Side', dot: null },
-          { value: 'view', label: '3D', dot: null },
-        ] as const).map((m) => (
-          <button
-            key={m.value}
-            onClick={() => setMode(m.value)}
-            className={`relative h-9 px-4 rounded-md text-sm font-semibold transition-all flex items-center ${
-              mode === m.value
-                ? 'bg-teal/20 text-teal shadow-sm'
-                : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
-            }`}
+          ['draw', 'Draw'],
+          ['core', 'Core'],
+          ['view', '3D'],
+        ] as const).map(([value, label]) => (
+          <Button
+            key={value}
+            variant="ghost"
+            aria-pressed={mode === value}
+            onClick={() => setMode(value)}
+            className="h-8 px-2 text-xs text-muted-foreground aria-pressed:bg-teal/15 aria-pressed:text-teal aria-pressed:hover:bg-teal/25 sm:px-3 sm:text-sm"
           >
-            {m.label}
-            {m.dot && (
-              <span
-                className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full"
-                style={{ background: m.dot }}
-              />
-            )}
-          </button>
+            {label}
+          </Button>
         ))}
-      </div>
+      </nav>
 
       {/* ── Right controls ────────────────────────────────────────────── */}
       <div className="flex items-center gap-2 relative">
@@ -77,6 +60,8 @@ export default function Header() {
             <Button
               variant="outline"
               size="sm"
+              aria-label="Save and load designs"
+              aria-expanded={showSave}
               onClick={() => setShowSave(v => !v)}
               className={`h-10 px-3 text-sm font-semibold border-border bg-background transition-colors ${
                 showSave ? 'text-teal border-teal/40 bg-teal/5' : 'text-muted-foreground hover:text-teal hover:border-teal/40'
@@ -87,7 +72,7 @@ export default function Header() {
                 <polyline points="17 21 17 13 7 13 7 21" />
                 <polyline points="7 3 7 8 15 8" />
               </svg>
-              <span className="hidden sm:inline ml-1.5">Save</span>
+              <span className="hidden md:inline ml-1.5">Save</span>
               {savedDesigns.length > 0 && (
                 <Badge className="ml-1.5 text-xs h-5 px-1.5 bg-teal/20 text-teal border-teal/30 font-bold">
                   {savedDesigns.length}
@@ -107,6 +92,7 @@ export default function Header() {
             <Button
               variant="outline"
               size="icon"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               onClick={toggleTheme}
               className="border-border bg-background text-muted-foreground hover:text-foreground hover:border-teal/30"
             >

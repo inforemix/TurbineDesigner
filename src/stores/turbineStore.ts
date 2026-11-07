@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { generateParametricProfile } from '../utils/profileGenerator'
 import type { AirfoilPresetName } from '../utils/airfoil'
+import type { DetailLayer } from '../utils/sculptureDetails'
 export type { AirfoilPresetName }
 
 export interface Vec2 {
@@ -9,7 +10,7 @@ export interface Vec2 {
 }
 
 export type SymmetryMode = 'pinwheel' | 'snowflake' | 'helix' | 'freeform'
-export type AppMode = 'draw' | 'side' | 'view'
+export type AppMode = 'draw' | 'core' | 'view'
 export type BloomTier = 'dormant' | 'seedling' | 'flourishing' | 'radiant'
 
 export type MaterialPreset = 'teal-metal' | 'brushed-steel' | 'bamboo-shader' | 'copper-patina' | 'frosted-glass' | 'matte-white' | 'neon-shader' | 'quantum-shader'
@@ -50,6 +51,7 @@ function persistCustomAirfoils(a: CustomAirfoil[]) {
 
 // ── Saved designs ─────────────────────────────────────────────────────────────
 export interface SavedDesign {
+  detailLayers?: DetailLayer[]
   name: string
   timestamp: number
   bladePoints: Vec2[]
@@ -295,6 +297,8 @@ const MAX_HISTORY = 50
 
 interface TurbineState {
   // App mode
+  detailLayers: DetailLayer[]
+  setDetailLayers: (layers: DetailLayer[]) => void
   mode: AppMode
   setMode: (mode: AppMode) => void
 
@@ -469,11 +473,13 @@ export function estimateCpFromCurve(points: Vec2[], bladeCount: number): number 
 let _skipHistoryPush = false
 
 export const useTurbineStore = create<TurbineState>((set, get) => ({
+  detailLayers: [],
+  setDetailLayers: (detailLayers) => set({ detailLayers }),
   mode: 'draw',
   setMode: (mode) => set({ mode }),
 
   isTransitioning: false,
-  transitionProgress: 0,
+  transitionProgress: 1,
   setTransitioning: (v) => set({ isTransitioning: v }),
   setTransitionProgress: (v) => set({ transitionProgress: v }),
 
@@ -770,6 +776,7 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
     const design: SavedDesign = {
       name,
       timestamp: Date.now(),
+      detailLayers: s.detailLayers,
       bladePoints: s.bladePoints.map(p => ({ ...p })),
       bladeCount: s.bladeCount,
       height: s.height,
@@ -794,6 +801,7 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
     if (!design) return
     get().pushUndo()
     set({
+      detailLayers: design.detailLayers ?? [],
       bladePoints: design.bladePoints.map(p => ({ ...p })),
       bladeHandles: design.bladePoints.map(() => ({ x: 0, y: 0 })),
       bladeCount: design.bladeCount,

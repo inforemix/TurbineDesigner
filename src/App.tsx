@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTurbineStore } from './stores/turbineStore'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import Header from './components/ui/Header'
+import SculpturePanel from './components/ui/SculpturePanel'
 import KaleidoscopeCanvas from './components/canvas/KaleidoscopeCanvas'
-import SideViewCanvas from './components/canvas/SideViewCanvas'
 import TurbineViewer from './components/viewer/TurbineViewer'
 import ParameterPanel from './components/ui/ParameterPanel'
 import PresetBrowser from './components/ui/PresetBrowser'
@@ -20,48 +20,22 @@ import { ScrollArea } from './components/ui/scroll-area'
 import { Button } from './components/ui/button'
 
 export default function App() {
-  const { mode, updatePhysics, setTransitioning, setTransitionProgress } = useTurbineStore()
+  const { mode, updatePhysics } = useTurbineStore()
+  const isCore = mode === 'core'
+  const isDrawing = mode === 'draw'
   const [leftOpen, setLeftOpen] = useState(true)
   const [rightOpen, setRightOpen] = useState(true)
-  const prevModeRef = useRef(mode)
-  const transitionTimerRef = useRef<number | null>(null)
-
   useEffect(() => {
     updatePhysics()
   }, [updatePhysics])
-
-  useEffect(() => {
-    if (prevModeRef.current === 'draw' && mode === 'view') {
-      setTransitioning(true)
-      setTransitionProgress(0)
-      const duration = 1200
-      const startTime = performance.now()
-      const tick = (now: number) => {
-        const progress = Math.min(1, (now - startTime) / duration)
-        setTransitionProgress(progress)
-        if (progress < 1) {
-          transitionTimerRef.current = requestAnimationFrame(tick)
-        } else {
-          setTransitioning(false)
-        }
-      }
-      transitionTimerRef.current = requestAnimationFrame(tick)
-    }
-    prevModeRef.current = mode
-    return () => {
-      if (transitionTimerRef.current) cancelAnimationFrame(transitionTimerRef.current)
-    }
-  }, [mode, setTransitioning, setTransitionProgress])
 
   return (
     <TooltipProvider>
       <div className="w-full h-full flex flex-col bg-background text-foreground">
         <Header />
-
-        {/* Main content area */}
-        <div className="flex-1 overflow-hidden flex min-h-0">
+        <main className={`flex min-h-0 flex-1 overflow-hidden ${isCore ? 'flex-col md:flex-row' : ''}`}>
           {/* Desktop Left Sidebar */}
-          {leftOpen && (
+          {!isCore && leftOpen && (
             <>
               <div className="hidden md:flex md:flex-col w-56 lg:w-64 bg-card border-r border-border shrink-0">
                 <ScrollArea className="flex-1">
@@ -88,7 +62,7 @@ export default function App() {
           )}
 
           {/* Expand button for left sidebar when collapsed */}
-          {!leftOpen && (
+          {!isCore && !leftOpen && (
             <Button
               size="sm"
               variant="ghost"
@@ -102,32 +76,37 @@ export default function App() {
 
           {/* Main Canvas Area */}
           <div className="flex-1 flex flex-col overflow-hidden p-2 sm:p-3 md:p-3 lg:p-4 gap-2 sm:gap-3 min-w-0">
-            {mode === 'draw' ? (
-              <div className="flex-1 relative rounded-lg border border-border overflow-hidden bg-background min-h-0">
-                <KaleidoscopeCanvas />
-                <PuzzleHUD />
-                <CentralController />
-                <CanvasHint text="Click to add · Drag to reshape · Ctrl+Z undo" />
+            <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg border border-border bg-background">
+              {/* Keep one sized scene mounted so every model view uses the current geometry. */}
+              <div className={`absolute inset-0 ${isDrawing ? 'invisible pointer-events-none' : ''}`} aria-hidden={isDrawing}>
+                <TurbineViewer core={isCore} active={!isDrawing} />
               </div>
-            ) : mode === 'side' ? (
-              <div className="flex-1 rounded-lg border border-border overflow-hidden bg-background min-h-0">
-                <SideViewCanvas />
-              </div>
-            ) : (
-              <div className="flex-1 relative rounded-lg border border-border overflow-hidden bg-background min-h-0">
-                <TurbineViewer />
-                <CanvasHint text="Drag to orbit · Scroll to zoom · Auto-rotates when idle" />
+              {isDrawing && (
+                <div className="absolute inset-0">
+                  <KaleidoscopeCanvas />
+                  <PuzzleHUD />
+                  <CentralController />
+                  <CanvasHint text="Click to add · Drag to reshape · Ctrl+Z undo" />
+                </div>
+              )}
+              {mode === 'view' && <CanvasHint text="Drag to orbit · Scroll to zoom · Auto-rotates when idle" />}
+            </div>
+
+            {!isCore && (
+              <div className="md:hidden shrink-0">
+                <MobilePresetDrawer />
               </div>
             )}
-
-            {/* Mobile Preset Drawer */}
-            <div className="md:hidden shrink-0">
-              <MobilePresetDrawer />
-            </div>
           </div>
 
+          {isCore && (
+            <div className="max-h-[45%] shrink-0 overflow-y-auto md:max-h-none md:w-80 xl:w-88">
+              <SculpturePanel />
+            </div>
+          )}
+
           {/* Desktop Right Sidebar */}
-          {rightOpen && (
+          {!isCore && rightOpen && (
             <>
               {/* Collapse button for right sidebar */}
               <Button
@@ -140,7 +119,7 @@ export default function App() {
                 <ChevronRight className="h-4 w-4" />
               </Button>
 
-              <div className="hidden lg:flex lg:flex-col w-64 xl:w-72 bg-card border-l border-border shrink-0">
+              <div className="hidden lg:flex lg:flex-col w-72 xl:w-80 bg-card border-l border-border shrink-0">
                 <ScrollArea className="flex-1">
                   <div className="p-3 xl:p-4 space-y-5 xl:space-y-6">
                     <ParameterPanel />
@@ -159,7 +138,7 @@ export default function App() {
           )}
 
           {/* Expand button for right sidebar when collapsed */}
-          {!rightOpen && (
+          {!isCore && !rightOpen && (
             <Button
               size="sm"
               variant="ghost"
@@ -170,10 +149,9 @@ export default function App() {
               <ChevronLeft className="h-4 w-4" />
             </Button>
           )}
-        </div>
+        </main>
 
-        {/* Mobile bottom bar — shown on all non-desktop screens */}
-        <MobileBottomBar />
+        {!isCore && <MobileBottomBar />}
 
         {/* Overlays */}
         {/* Challenges feature - hidden for v1 release, might add back later */}
@@ -237,29 +215,26 @@ function MobileBottomBar() {
   return (
     <div className="lg:hidden border-t border-border bg-card/90 backdrop-blur-md shrink-0">
       {/* Toggle bar */}
-      <button
-        onClick={() => setOpen(!open)}
-        className="w-full h-11 flex items-center justify-between px-4 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <span className="uppercase tracking-widest">{open ? '▼ Hide' : '▲ Show'} Controls</span>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-1 px-2">
+        <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)} className="h-9 px-2 text-xs">
+          {open ? 'Hide' : 'Show'} controls
+        </Button>
         {open && (
-          <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+          <div className="flex flex-wrap gap-1">
             {tabs.map(tab => (
-              <button
+              <Button
                 key={tab.id}
+                variant="outline"
+                aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide transition-colors border"
-                style={activeTab === tab.id
-                  ? { background: 'var(--color-primary)', color: 'var(--color-primary-foreground)', borderColor: 'var(--color-primary)' }
-                  : { background: 'transparent', color: 'var(--color-muted-foreground)', borderColor: 'var(--color-border)' }
-                }
+                className="h-8 px-2 text-[10px] aria-pressed:border-teal/40 aria-pressed:bg-teal/10 aria-pressed:text-teal aria-pressed:hover:bg-teal/20"
               >
                 {tab.label}
-              </button>
+              </Button>
             ))}
           </div>
         )}
-      </button>
+      </div>
 
       {/* Panel content */}
       {open && (

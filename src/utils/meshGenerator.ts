@@ -1,7 +1,8 @@
 import * as THREE from 'three'
+import { createDetailMesh, type DetailLayer } from './sculptureDetails'
 import type { Vec2, BladeSection, MaterialPreset, MaterialConfig, SymmetryMode } from '../stores/turbineStore'
 import { MATERIAL_PRESETS } from '../stores/turbineStore'
-import { catmullRomSplineWithHandles } from './spline'
+import { catmullRomSplineWithHandles, sampleCurve } from './spline'
 import { resolveProfileData, halfThickNorm } from './airfoil'
 import type { AirfoilPresetName } from './airfoil'
 
@@ -9,6 +10,7 @@ import type { AirfoilPresetName } from './airfoil'
  * Full parameters for GLB export — mirrors TurbineViewer.TurbineMesh exactly
  */
 export interface ExportParams {
+  detailLayers?: DetailLayer[]
   bladePoints: Vec2[]
   bladeHandles: Vec2[]
   bladeCount: number
@@ -19,6 +21,8 @@ export interface ExportParams {
   symmetryMode: SymmetryMode
   curveSmoothing: number
   bladeSections: BladeSection[]
+  chordCurve?: Vec2[]
+  twistCurve?: Vec2[]
   airfoilPreset: AirfoilPresetName
   customNacaM: number
   customNacaP: number
@@ -35,7 +39,7 @@ export interface ExportParams {
 export function generateTurbineMesh(params: ExportParams): THREE.Group {
   const {
     bladePoints, bladeHandles, bladeCount, height, twist, taper, thickness,
-    symmetryMode, curveSmoothing, bladeSections,
+    symmetryMode, curveSmoothing, bladeSections, chordCurve = [], twistCurve = [],
     airfoilPreset, customNacaM, customNacaP, customNacaT,
     materialPreset, materialOverrides,
   } = params
@@ -79,6 +83,7 @@ export function generateTurbineMesh(params: ExportParams): THREE.Group {
   shaft.name = 'Shaft'
   shaft.position.y = height * 0.65
   group.add(shaft)
+  for (const layer of params.detailLayers ?? []) group.add(createDetailMesh(layer, height))
 
   // ── Generate blades (matches TurbineViewer.TurbineMesh exactly) ─────────────
   for (let b = 0; b < bladeCount; b++) {
@@ -108,8 +113,8 @@ export function generateTurbineMesh(params: ExportParams): THREE.Group {
           sectionTaperScale = loSec.taperScale + (hiSec.taperScale - loSec.taperScale) * t
         }
 
-        const twistAngle = (twist * hFrac + sectionTwistOffset) * (Math.PI / 180)
-        const taperScale = (1.0 - taper * Math.abs(hFrac - 0.5) * 2) * sectionTaperScale
+        const twistAngle = (twist * hFrac + sectionTwistOffset + (twistCurve.length ? sampleCurve(twistCurve, hFrac) * 90 : 0)) * (Math.PI / 180)
+        const taperScale = (1.0 - taper * Math.abs(hFrac - 0.5) * 2) * sectionTaperScale * sampleCurve(chordCurve, hFrac)
         const helicalOffset = isHelical ? hFrac * Math.PI * 0.5 : 0
         const totalTwist = twistAngle + helicalOffset
         const cosT = Math.cos(totalTwist), sinT = Math.sin(totalTwist)

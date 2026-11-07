@@ -178,3 +178,13 @@
   0%, 100% { opacity: 0.6; }
   50%       { opacity: 1;   }
 }
+
+/* Action controls share a pointer cursor. Drawing and orbit surfaces keep their own cursors. */
+:where(button, select, summary, input[type="button"], input[type="submit"], input[type="reset"], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="color"], [role="button"], [role="tab"], [role="switch"], [role="slider"]):not(:disabled):not([aria-disabled="true"]),
+:where(a[href], label:has(:is(input[type="checkbox"], input[type="radio"]):not(:disabled))) {
+  cursor: pointer;
+}
+
+:where(button, select, input, [role="button"], [role="tab"], [role="switch"], [role="slider"]):is(:disabled, [aria-disabled="true"]) {
+  cursor: default;
+}
