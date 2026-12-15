@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { generateParametricProfile } from '../utils/profileGenerator'
 import type { AirfoilPresetName } from '../utils/airfoil'
 import type { DetailLayer } from '../utils/sculptureDetails'
+import { cloneSculpture, sanitizeSculpture, type SculptureModel } from '../utils/sculptureModels'
+import { yieldFromSculpture } from '../utils/sculptureYield'
 export type { AirfoilPresetName }
 
 export interface Vec2 {
@@ -10,7 +12,7 @@ export interface Vec2 {
 }
 
 export type SymmetryMode = 'pinwheel' | 'snowflake' | 'helix' | 'freeform'
-export type AppMode = 'draw' | 'core' | 'view'
+export type AppMode = 'draw' | 'core' | 'studio' | 'view'
 export type BloomTier = 'dormant' | 'seedling' | 'flourishing' | 'radiant'
 
 export type MaterialPreset = 'teal-metal' | 'brushed-steel' | 'bamboo-shader' | 'copper-patina' | 'frosted-glass' | 'matte-white' | 'neon-shader' | 'quantum-shader'
@@ -52,6 +54,7 @@ function persistCustomAirfoils(a: CustomAirfoil[]) {
 // ── Saved designs ─────────────────────────────────────────────────────────────
 export interface SavedDesign {
   detailLayers?: DetailLayer[]
+  sculptureModel?: SculptureModel | null
   name: string
   timestamp: number
   bladePoints: Vec2[]
@@ -299,6 +302,12 @@ interface TurbineState {
   // App mode
   detailLayers: DetailLayer[]
   setDetailLayers: (layers: DetailLayer[]) => void
+  sculptureModel: SculptureModel | null
+  setSculptureModel: (model: SculptureModel | null) => void
+  patchSculptureModel: (partial: Partial<SculptureModel>) => void
+  referencePreview: string | null
+  referenceNote: string | null
+  setReference: (preview: string | null, note: string | null) => void
   mode: AppMode
   setMode: (mode: AppMode) => void
 
@@ -451,8 +460,8 @@ interface TurbineState {
   deleteDesign: (name: string) => void
 }
 
-function computeBloomTier(cp: number, windSpeed: number): BloomTier {
-  const power = 0.5 * 1.225 * 1.0 * Math.pow(windSpeed, 3) * cp
+function computeBloomTier(cp: number, windSpeed: number, sweptArea = 1): BloomTier {
+  const power = 0.5 * 1.225 * sweptArea * Math.pow(windSpeed, 3) * cp
   if (power < 5) return 'dormant'
   if (power < 50) return 'seedling'
   if (power < 200) return 'flourishing'
@@ -475,6 +484,24 @@ let _skipHistoryPush = false
 export const useTurbineStore = create<TurbineState>((set, get) => ({
   detailLayers: [],
   setDetailLayers: (detailLayers) => set({ detailLayers }),
+  sculptureModel: null,
+  setSculptureModel: (sculptureModel) => {
+    set({ sculptureModel: sculptureModel ? sanitizeSculpture(sculptureModel) : null })
+    get().updatePhysics()
+  },
+  patchSculptureModel: (partial) => {
+    const current = get().sculptureModel
+    if (!current) return
+    get().setSculptureModel({
+      ...current,
+      ...partial,
+      palette: partial.palette ? { ...current.palette, ...partial.palette } : current.palette,
+      partFinishes: partial.partFinishes ? { ...current.partFinishes, ...partial.partFinishes } : current.partFinishes,
+    })
+  },
+  referencePreview: null,
+  referenceNote: null,
+  setReference: (referencePreview, referenceNote) => set({ referencePreview, referenceNote }),
   mode: 'draw',
   setMode: (mode) => set({ mode }),
 
@@ -731,7 +758,18 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
   },
 
   updatePhysics: () => {
-    const { bladePoints, bladeCount, windSpeed } = get()
+    const { bladePoints, bladeCount, windSpeed, sculptureModel } = get()
+    if (sculptureModel) {
+      const result = yieldFromSculpture(sculptureModel, windSpeed)
+      const sweptArea = 2 * sculptureModel.radius * sculptureModel.height
+      set({
+        estimatedCp: result.cp,
+        currentTSR: 3.5,
+        powerOutput: result.power,
+        bloomTier: computeBloomTier(result.cp, windSpeed, sweptArea),
+      })
+      return
+    }
     const cp = estimateCpFromCurve(bladePoints, bladeCount)
     const optimalTSR = (4 * Math.PI) / bladeCount
     const sweptArea = 1.0
@@ -777,6 +815,7 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
       name,
       timestamp: Date.now(),
       detailLayers: s.detailLayers,
+      sculptureModel: s.sculptureModel ? cloneSculpture(s.sculptureModel) : null,
       bladePoints: s.bladePoints.map(p => ({ ...p })),
       bladeCount: s.bladeCount,
       height: s.height,
@@ -802,6 +841,9 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
     get().pushUndo()
     set({
       detailLayers: design.detailLayers ?? [],
+      sculptureModel: design.sculptureModel ? cloneSculpture(design.sculptureModel) : null,
+      referencePreview: null,
+      referenceNote: null,
       bladePoints: design.bladePoints.map(p => ({ ...p })),
       bladeHandles: design.bladePoints.map(() => ({ x: 0, y: 0 })),
       bladeCount: design.bladeCount,

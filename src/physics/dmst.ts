@@ -47,6 +47,10 @@ export interface DMSTInput {
   pitch?: number
   /** Number of streamtube divisions (higher = more accurate, slower) */
   divisions?: number
+  /** Zero-lift drag. Rougher finishes pass a higher value. */
+  cd0?: number
+  /** Scales solidity. Open shells contribute less than a solid rotor. */
+  solidityScale?: number
 }
 
 export interface DMSTOutput {
@@ -80,6 +84,8 @@ export function solveDMST(input: DMSTInput): DMSTOutput {
     tsr: lambda,
     pitch = 0,
     divisions = 36,
+    cd0 = 0.012,
+    solidityScale = 1,
   } = input
 
   // Guard against invalid inputs
@@ -91,7 +97,7 @@ export function solveDMST(input: DMSTInput): DMSTOutput {
   }
 
   const omega = (lambda * V) / R
-  const sigma = (N * c) / (2 * R) // rotor solidity
+  const sigma = ((N * c) / (2 * R)) * Math.max(0.05, solidityScale)
   const A = 2 * R * H // reference swept area
 
   const cn_array: number[] = new Array(divisions).fill(0)
@@ -130,7 +136,7 @@ export function solveDMST(input: DMSTInput): DMSTOutput {
       const alpha = phi - pitch
 
       const Cl = cl(alpha)
-      const Cd = cd(alpha)
+      const Cd = cd(alpha, cd0)
 
       const cn = Cl * Math.cos(phi * Math.PI / 180) + Cd * Math.sin(phi * Math.PI / 180)
       ct = Cl * Math.sin(phi * Math.PI / 180) - Cd * Math.cos(phi * Math.PI / 180)

@@ -1,27 +1,36 @@
 import { useState, useMemo } from 'react'
 import { useTurbineStore } from '../../stores/turbineStore'
 import { solveDMST } from '../../physics/dmst'
+import { sculptureAero, yieldFromSculpture } from '../../utils/sculptureYield'
 
 export default function PhysicsDashboardCompact() {
   const [open, setOpen] = useState(true)
-  const { windSpeed, bladeCount, height, thickness, bloomTier } = useTurbineStore()
+  const { windSpeed, bladeCount, height, thickness, bloomTier, sculptureModel } = useTurbineStore()
 
-  const radius = 0.5
-  const chord = thickness * 2 + 0.05
+  const classicRadius = 0.5
+  const classicChord = thickness * 2 + 0.05
+  const aero = sculptureModel ? sculptureAero(sculptureModel) : null
+  const radius = aero?.radius ?? classicRadius
+  const chord = aero?.chord ?? classicChord
+  const blades = aero?.count ?? bladeCount
+  const rotorHeight = aero?.height ?? height
 
   const dmstInput = useMemo(
     () => ({
       windSpeed: Math.max(windSpeed, 0.5),
-      radius,
+      radius: classicRadius,
       height,
       numBlades: bladeCount,
-      chord,
+      chord: classicChord,
       tsr: 3.5,
     }),
-    [windSpeed, height, bladeCount, chord]
+    [windSpeed, height, bladeCount, classicChord]
   )
 
-  const result = useMemo(() => solveDMST(dmstInput), [dmstInput])
+  const result = useMemo(
+    () => sculptureModel ? yieldFromSculpture(sculptureModel, windSpeed) : solveDMST(dmstInput),
+    [sculptureModel, windSpeed, dmstInput],
+  )
 
   // Capacity factor estimate
   const cf = Math.min(result.cp / 0.593, 0.95) * 0.35
@@ -144,16 +153,16 @@ export default function PhysicsDashboardCompact() {
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Swept Area</span>
-                  <span className="font-mono font-bold text-foreground">{(2 * radius * height).toFixed(2)} m²</span>
+                  <span className="font-mono font-bold text-foreground">{(2 * radius * rotorHeight).toFixed(2)} m²</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Blades</span>
-                  <span className="font-mono font-bold text-foreground">{bladeCount}</span>
+                  <span className="font-mono font-bold text-foreground">{blades}</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Solidity (σ)</span>
                   <span className="font-mono font-bold text-foreground">
-                    {((bladeCount * chord) / (2 * radius)).toFixed(3)}
+                    {(((blades * chord) / (2 * radius)) * (aero?.solidityScale ?? 1)).toFixed(3)}
                   </span>
                 </div>
                 <div className="flex justify-between text-xs">

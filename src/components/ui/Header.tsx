@@ -30,7 +30,7 @@ export default function Header() {
           variant="outline"
           className="text-xs px-2 h-6 border-teal/30 text-teal bg-teal/10 font-semibold hidden lg:flex"
         >
-          v1.1
+          v2.0
         </Badge>
       </div>
 
@@ -38,6 +38,7 @@ export default function Header() {
         {([
           ['draw', 'Draw'],
           ['core', 'Core'],
+          ['studio', 'Studio'],
           ['view', '3D'],
         ] as const).map(([value, label]) => (
           <Button

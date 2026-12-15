@@ -9,6 +9,7 @@ import { catmullRomSplineWithHandles, sampleCurve } from '../../utils/spline'
 import { resolveProfileData, halfThickNorm } from '../../utils/airfoil'
 import SceneControls from './SceneControls'
 import PhysicsDashboardCompact from '../ui/PhysicsDashboardCompact'
+import SculptureView from './SculptureView'
 
 function easeOutCubic(t: number) { return 1 - Math.pow(1 - t, 3) }
 function easeOutBack(t: number) { const c1 = 1.70158; const c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2) }
@@ -1070,10 +1071,16 @@ function SkyComponent() {
 }
 
 // ── Smart OrbitControls: pause auto-rotate while dragging ─────────────────────
+function TurbineContent() {
+  const sculptureModel = useTurbineStore(state => state.sculptureModel)
+  if (sculptureModel) return <SculptureView model={sculptureModel} />
+  return <TurbineMesh />
+}
+
 function SmartOrbitControls({ isTransitioning }: { isTransitioning: boolean }) {
   const [isDragging, setIsDragging] = useState(false)
-  const { height } = useTurbineStore()
-  const target: [number, number, number] = [0, height * 0.65, 0]
+  const { height, sculptureModel } = useTurbineStore()
+  const target: [number, number, number] = [0, sculptureModel ? sculptureModel.height * 0.46 : height * 0.65, 0]
 
   return (
     <OrbitControls
@@ -1096,7 +1103,7 @@ export default function TurbineViewer({ core = false, active = true }: {
   core?: boolean
   active?: boolean
 }) {
-  const { isTransitioning } = useTurbineStore()
+  const { isTransitioning, mode } = useTurbineStore()
   const { theme } = useThemeStore()
   const isLight = theme === 'light'
 
@@ -1150,7 +1157,7 @@ export default function TurbineViewer({ core = false, active = true }: {
         <BloomTransitionOverlay />
 
         <Float speed={0.5} rotationIntensity={0} floatIntensity={0}>
-          <TurbineMesh />
+          <TurbineContent />
         </Float>
         <WindParticles />
         <GroundPlane />
@@ -1161,8 +1168,8 @@ export default function TurbineViewer({ core = false, active = true }: {
 
       {/* Scene controls icon — top-left overlay */}
       <SceneControls />
-      {/* Physics dashboard icon — top-right overlay */}
-      {!core && <PhysicsDashboardCompact />}
+      {/* Studio keeps yield in its own panel so the sculpture stays visible. */}
+      {!core && mode !== 'studio' && <PhysicsDashboardCompact />}
     </div>
   )
 }

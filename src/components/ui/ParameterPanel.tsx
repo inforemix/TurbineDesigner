@@ -68,6 +68,7 @@ async function handleExportGLB() {
   const store = useTurbineStore.getState()
   const group = generateTurbineMesh({
     detailLayers: store.detailLayers,
+    sculptureModel: store.sculptureModel,
     bladePoints: store.bladePoints,
     bladeHandles: store.bladeHandles,
     bladeCount: store.bladeCount,
