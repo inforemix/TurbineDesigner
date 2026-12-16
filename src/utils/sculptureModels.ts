@@ -116,13 +116,80 @@ export function sanitizeSculpture(model: SculptureModel): SculptureModel {
   }
 }
 
+export interface FanPoint {
+  t: number
+  width: number
+  hx: number
+  hy: number
+}
+
+export const DEFAULT_FAN_POINTS: FanPoint[] = [
+  { t: 0.05, width: -0.05, hx: 0.04, hy: 0.08 },
+  { t: 0.32, width: 0.22, hx: 0.02, hy: 0.1 },
+  { t: 0.58, width: 0.08, hx: -0.02, hy: 0.08 },
+  { t: 0.9, width: -0.12, hx: -0.04, hy: 0.06 },
+]
+
+export function fanPointsFromSamples(samples: number[]): FanPoint[] {
+  if (samples.length < 2) return DEFAULT_FAN_POINTS.map(point => ({ ...point }))
+  const indexes = [0, 0.25, 0.5, 0.75, 1].map(fraction => Math.round(fraction * (samples.length - 1)))
+  return indexes.map(index => ({
+    t: index / (samples.length - 1),
+    width: clamp(samples[index] ?? 0, -1, 1),
+    hx: 0,
+    hy: 0,
+  }))
+}
+
+/** Width offset (-1…1) of a fan outline at height t. */
+export function sampleFanWidth(points: FanPoint[], t: number): number {
+  if (!points.length) return 0
+  const sorted = [...points].sort((a, b) => a.t - b.t)
+  if (t <= sorted[0].t) return sorted[0].width
+  if (t >= sorted[sorted.length - 1].t) return sorted[sorted.length - 1].width
+  const samples: { t: number; width: number }[] = []
+  for (let index = 0; index < sorted.length - 1; index++) {
+    const start = sorted[index]
+    const end = sorted[index + 1]
+    const p0 = { x: start.width, y: start.t }
+    const p3 = { x: end.width, y: end.t }
+    const out = start.hx === 0 && start.hy === 0
+      ? { x: (end.width - start.width) / 3, y: (end.t - start.t) / 3 }
+      : { x: start.hx, y: start.hy }
+    const inn = end.hx === 0 && end.hy === 0
+      ? { x: (end.width - start.width) / 3, y: (end.t - start.t) / 3 }
+      : { x: end.hx, y: end.hy }
+    const p1 = { x: p0.x + out.x, y: p0.y + out.y }
+    const p2 = { x: p3.x - inn.x, y: p3.y - inn.y }
+    for (let step = 0; step <= 16; step++) {
+      const u = step / 16
+      const point = cubic(p0, p1, p2, p3, u)
+      samples.push({ t: point.y, width: point.x })
+    }
+  }
+  samples.sort((a, b) => a.t - b.t)
+  let lower = samples[0]
+  for (const sample of samples) {
+    if (sample.t <= t) lower = sample
+    else return lower.width + (sample.width - lower.width) * ((t - lower.t) / Math.max(0.0001, sample.t - lower.t))
+  }
+  return lower.width
+}
+
+function cubic(p0: { x: number; y: number }, p1: { x: number; y: number }, p2: { x: number; y: number }, p3: { x: number; y: number }, u: number) {
+  const k = 1 - u
+  return {
+    x: k ** 3 * p0.x + 3 * k ** 2 * u * p1.x + 3 * k * u ** 2 * p2.x + u ** 3 * p3.x,
+    y: k ** 3 * p0.y + 3 * k ** 2 * u * p1.y + 3 * k * u ** 2 * p2.y + u ** 3 * p3.y,
+  }
+}
 export interface FanFields {
   bodyStyle: 'classic' | 'orbital' | 'glass'
   bladeCount: number
   height: number
   twist: number
   thickness: number
-  fanProfile?: number[]
+  fanProfile?: FanPoint[]
   fanOpenness?: number
   fanPalette?: SculpturePalette
   materialColor?: string
@@ -141,7 +208,9 @@ export function fanFromFields(fields: FanFields): SculptureModel | null {
     twist: fields.twist,
     radius,
     openness: fields.fanOpenness ?? starter.openness,
-    profile: fields.fanProfile,
+    profile: fields.fanProfile?.length
+      ? Array.from({ length: 33 }, (_, index) => sampleFanWidth(fields.fanProfile!, index / 32))
+      : undefined,
     palette: {
       ...(fields.fanPalette ?? starter.palette),
       shell: fields.fanPalette?.shell ?? fields.materialColor ?? starter.palette.shell,

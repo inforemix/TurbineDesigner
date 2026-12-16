@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import { generateParametricProfile } from '../utils/profileGenerator'
 import type { AirfoilPresetName } from '../utils/airfoil'
 import type { DetailLayer } from '../utils/sculptureDetails'
-import { fanFromFields, type SculptureModel, type SculpturePalette } from '../utils/sculptureModels'
+import { fanFromFields, fanPointsFromSamples, type FanPoint, type SculptureModel, type SculpturePalette } from '../utils/sculptureModels'
+import { LIBRARY } from '../data/library'
 import { yieldFromSculpture } from '../utils/sculptureYield'
 export type { AirfoilPresetName }
 
@@ -57,7 +58,7 @@ function persistCustomAirfoils(a: CustomAirfoil[]) {
 export interface SavedDesign {
   detailLayers?: DetailLayer[]
   bodyStyle?: BodyStyle
-  fanProfile?: number[]
+  fanProfile?: FanPoint[] | number[]
   fanOpenness?: number
   fanPalette?: SculpturePalette
   /** Older studio saves. Loaded into the body fields above. */
@@ -317,8 +318,8 @@ interface TurbineState {
   setDetailLayers: (layers: DetailLayer[]) => void
   bodyStyle: BodyStyle
   setBodyStyle: (style: BodyStyle) => void
-  fanProfile?: number[]
-  setFanProfile: (profile: number[]) => void
+  fanProfile?: FanPoint[]
+  setFanProfile: (profile: FanPoint[]) => void
   fanOpenness?: number
   setFanOpenness: (openness: number) => void
   fanPalette?: SculpturePalette
@@ -451,6 +452,7 @@ interface TurbineState {
   // Presets
   presetNames: string[]
   loadPreset: (name: string) => void
+  loadLibrary: (name: string) => void
   activePreset: string | null
 
   // Computed physics update
@@ -499,13 +501,19 @@ export function estimateCpFromCurve(points: Vec2[], bladeCount: number): number 
 
 let _skipHistoryPush = false
 
+function normalizeFanPoints(value: FanPoint[] | number[] | undefined): FanPoint[] | undefined {
+  if (!value?.length) return undefined
+  if (typeof value[0] === 'number') return fanPointsFromSamples(value as number[])
+  return (value as FanPoint[]).map(point => ({ ...point }))
+}
+
 function fanFields(state: {
   bodyStyle: BodyStyle
   bladeCount: number
   height: number
   twist: number
   thickness: number
-  fanProfile?: number[]
+  fanProfile?: FanPoint[] | number[]
   fanOpenness?: number
   fanPalette?: SculpturePalette
   materialPreset: MaterialPreset
@@ -517,7 +525,7 @@ function fanFields(state: {
     height: state.height,
     twist: state.twist,
     thickness: state.thickness,
-    fanProfile: state.fanProfile,
+    fanProfile: normalizeFanPoints(state.fanProfile),
     fanOpenness: state.fanOpenness,
     fanPalette: state.fanPalette,
     materialColor: state.materialOverrides[state.materialPreset]?.color ?? MATERIAL_PRESETS[state.materialPreset]?.color,
@@ -530,7 +538,7 @@ function bodyFromDesign(design: SavedDesign): Pick<TurbineState, 'bodyStyle' | '
     ?? (legacy?.family === 'orbital-cage' ? 'orbital' : legacy ? 'glass' : 'classic')
   return {
     bodyStyle,
-    fanProfile: design.fanProfile ?? legacy?.profile,
+    fanProfile: normalizeFanPoints(design.fanProfile ?? legacy?.profile),
     fanOpenness: design.fanOpenness ?? legacy?.openness,
     fanPalette: design.fanPalette ?? legacy?.palette,
     bladeCount: legacy && !design.bodyStyle ? legacy.count : design.bladeCount,
@@ -565,7 +573,7 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
       thickness: Math.min(0.5, Math.max(0.05, (model.radius - 0.32) / 1.1)),
       fanOpenness: model.openness,
       fanPalette: { ...model.palette },
-      fanProfile: model.profile?.length ? [...model.profile] : undefined,
+      fanProfile: model.profile?.length ? fanPointsFromSamples(model.profile) : undefined,
     })
     get().updatePhysics()
   },
@@ -819,9 +827,26 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
     if (pts) {
       get().pushHistory()
       get().pushUndo()
-      set({ bladePoints: [...pts], bladeHandles: pts.map(() => ({ x: 0, y: 0 })), activePreset: name })
+      set({ bladePoints: [...pts], bladeHandles: pts.map(() => ({ x: 0, y: 0 })), activePreset: name, bodyStyle: 'classic' })
       get().updatePhysics()
     }
+  },
+  loadLibrary: (name) => {
+    const item = LIBRARY.find(entry => entry.name === name)
+    if (!item) return
+    get().pushUndo()
+    set({
+      bladePoints: item.points.map(point => ({ ...point })),
+      bladeHandles: item.points.map(() => ({ x: 0, y: 0 })),
+      activePreset: item.name,
+      bodyStyle: item.bodyStyle,
+      fanProfile: item.fanPoints?.map(point => ({ ...point })),
+      fanOpenness: item.openness,
+      bladeCount: item.bladeCount ?? get().bladeCount,
+      height: item.height ?? get().height,
+      twist: item.twist ?? get().twist,
+    })
+    get().updatePhysics()
   },
 
   updatePhysics: () => {

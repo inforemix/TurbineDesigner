@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ImagePlus } from 'lucide-react'
 import { useTurbineStore, type BodyStyle } from '../../stores/turbineStore'
 import { fitReferenceImage } from '../../utils/referenceFit'
-import SculptureSketch from './SculptureSketch'
+import FanProfileEditor from './FanProfileEditor'
 import { Label } from './label'
 
 const bodies: { value: BodyStyle; label: string }[] = [
@@ -94,11 +94,7 @@ export default function FanControls() {
               onChange={event => setFanOpenness(event.target.valueAsNumber)}
             />
           </label>
-          <SculptureSketch
-            profile={fanProfile}
-            hint="Draw the fan from base to tip. Left narrows that section and right widens it."
-            onChange={setFanProfile}
-          />
+          <FanProfileEditor points={fanProfile} onChange={setFanProfile} />
         </div>
       )}
     </div>
