@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Download, ImagePlus } from 'lucide-react'
+import SculptureSketch from './SculptureSketch'
 import { useTurbineStore } from '../../stores/turbineStore'
 import { fitReferenceImage } from '../../utils/referenceFit'
 import {
@@ -38,7 +39,6 @@ export default function ReferenceStudio() {
   const setReference = useTurbineStore(state => state.setReference)
   const windSpeed = useTurbineStore(state => state.windSpeed)
   const setWindSpeed = useTurbineStore(state => state.setWindSpeed)
-  const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [compare, setCompare] = useState<StudioFinish | ''>('')
@@ -80,30 +80,30 @@ export default function ReferenceStudio() {
 
   return (
     <aside aria-label="Studio" className="min-h-0 overflow-y-auto border-t border-border bg-card px-4 py-4 md:border-t-0 md:border-l md:px-5">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-teal">Version 2.0</p>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-teal">Version 1.5</p>
       <h1 className="mt-1 text-xl font-semibold tracking-tight">Reference studio</h1>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        Upload a photo or start from a sculpture. The result is an editable Three.js model, not a frozen mesh.
+        Upload a photo or start from a fan. Draw the outline to change the blade shape on the model.
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-          <ImagePlus className="size-3" /> {busy ? 'Reading…' : 'Upload photo'}
-        </Button>
-        <input
-          ref={fileRef}
-          className="hidden"
-          type="file"
-          accept="image/*"
-          onChange={event => {
-            void onFile(event.target.files?.[0])
-            event.target.value = ''
-          }}
-        />
+      <div className="mt-4">
+        <label className={`relative inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-border px-3 text-sm font-medium hover:bg-secondary ${busy ? 'pointer-events-none opacity-50' : ''}`}>
+          <ImagePlus className="size-4" /> {busy ? 'Reading…' : 'Upload photo'}
+          <input
+            className="absolute inset-0 cursor-pointer opacity-0"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            disabled={busy}
+            onChange={event => {
+              void onFile(event.target.files?.[0])
+              event.target.value = ''
+            }}
+          />
+        </label>
       </div>
       {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
 
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2">
         {families.map(family => (
           <button
             key={family}
@@ -122,6 +122,19 @@ export default function ReferenceStudio() {
         <img src={preview} alt="Uploaded reference" className="mt-3 aspect-[3/4] w-full rounded-md border border-border object-cover" />
       )}
       {note && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{note}</p>}
+
+      <SculptureSketch
+        profile={model?.profile}
+        hint="Draw the fan from base to tip. Left narrows that section and right widens it on the model."
+        onChange={profile => {
+          if (!model) {
+            setModel({ ...cloneSculpture(SCULPTURE_STARTERS['glass-vanes']), profile })
+            setReference(null, 'Drawing started a glass-vane fan. Keep sketching to change its outline.')
+            return
+          }
+          patchModel({ profile })
+        }}
+      />
 
       {model && aero && yieldResult && (
         <div className="mt-4 border-t border-border pt-4">

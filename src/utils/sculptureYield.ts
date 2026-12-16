@@ -21,15 +21,12 @@ export function sculptureAero(model: SculptureModel, shellFinish?: StudioFinish)
   const cd0 = 0.008 + roughness * 0.022
   let chord: number
   let solidityScale: number
-  if (model.family === 'glass-vanes') {
+  if (model.family === 'orbital-cage') {
+    chord = model.radius * (0.34 + (1 - model.openness) * 0.24)
+    solidityScale = 0.58 + (1 - model.openness) * 0.28
+  } else {
     chord = model.radius * (0.38 + (1 - model.openness) * 0.28)
     solidityScale = 0.72 + (1 - model.openness) * 0.28
-  } else if (model.family === 'porous-helix') {
-    chord = model.radius * 0.2 * (1.2 - model.openness * 0.45)
-    solidityScale = 0.32 + (1 - model.openness) * 0.55
-  } else {
-    chord = model.radius * 0.11
-    solidityScale = 0.22 + (1 - model.openness) * 0.4
   }
   return {
     radius: model.radius,

@@ -13,7 +13,7 @@ import {
   Vector3,
 } from 'three'
 
-export type SculptureFamily = 'porous-helix' | 'orbital-cage' | 'glass-vanes'
+export type SculptureFamily = 'orbital-cage' | 'glass-vanes'
 export type PartRole = 'shell' | 'ribbons' | 'core' | 'base'
 export type StudioFinish = 'limestone' | 'ceramic' | 'metal' | 'iridescent' | 'glass'
 
@@ -33,6 +33,8 @@ export interface SculptureModel {
   twist: number
   palette: SculpturePalette
   partFinishes: Record<PartRole, StudioFinish>
+  /** Fan outline from base to tip, each sample in -1…1. Empty leaves the preset shape. */
+  profile?: number[]
 }
 
 export interface SculptureParts {
@@ -41,14 +43,12 @@ export interface SculptureParts {
 }
 
 export const FAMILY_LABELS: Record<SculptureFamily, string> = {
-  'porous-helix': 'Porous helix',
   'orbital-cage': 'Orbital cage',
   'glass-vanes': 'Glass vanes',
 }
 
 export const PART_LABELS: Record<SculptureFamily, Record<PartRole, string>> = {
-  'porous-helix': { shell: 'Shell', ribbons: 'Ribbons', core: 'Core', base: 'Plinth' },
-  'orbital-cage': { shell: 'Bands', ribbons: 'Equator', core: 'Core', base: 'Disc' },
+  'orbital-cage': { shell: 'Fans', ribbons: 'Equator', core: 'Core', base: 'Disc' },
   'glass-vanes': { shell: 'Vanes', ribbons: 'Accents', core: 'Shaft', base: 'Disc' },
 }
 
@@ -68,16 +68,6 @@ export const STUDIO_FINISHES: Record<StudioFinish, {
 }
 
 export const SCULPTURE_STARTERS: Record<SculptureFamily, SculptureModel> = {
-  'porous-helix': {
-    family: 'porous-helix',
-    radius: 0.48,
-    height: 1.42,
-    count: 3,
-    openness: 0.58,
-    twist: 210,
-    palette: { shell: '#e4dfd6', ribbons: '#d5dee8', core: '#f0b15a', base: '#cfc6b8' },
-    partFinishes: { shell: 'limestone', ribbons: 'iridescent', core: 'metal', base: 'limestone' },
-  },
   'orbital-cage': {
     family: 'orbital-cage',
     radius: 0.58,
@@ -105,12 +95,16 @@ export function cloneSculpture(model: SculptureModel): SculptureModel {
     ...model,
     palette: { ...model.palette },
     partFinishes: { ...model.partFinishes },
+    profile: model.profile ? [...model.profile] : undefined,
   }
 }
 
 export function sanitizeSculpture(model: SculptureModel): SculptureModel {
+  const family: SculptureFamily = (model.family as string) === 'orbital-cage' ? 'orbital-cage' : 'glass-vanes'
+  const profile = model.profile?.filter(value => Number.isFinite(value)).map(value => clamp(value, -1, 1))
   return {
     ...model,
+    family,
     radius: clamp(model.radius, 0.28, 0.85),
     height: clamp(model.height, 0.8, 1.8),
     count: clamp(Math.round(model.count), 2, 8),
@@ -118,14 +112,14 @@ export function sanitizeSculpture(model: SculptureModel): SculptureModel {
     twist: clamp(model.twist, -270, 270),
     palette: { ...model.palette },
     partFinishes: { ...model.partFinishes },
+    profile: profile?.length ? profile : undefined,
   }
 }
 
 export function buildSculpture(model: SculptureModel): SculptureParts {
   const spec = sanitizeSculpture(model)
   if (spec.family === 'orbital-cage') return buildOrbitalCage(spec)
-  if (spec.family === 'glass-vanes') return buildGlassVanes(spec)
-  return buildPorousHelix(spec)
+  return buildGlassVanes(spec)
 }
 
 export function disposeSculpture(parts: SculptureParts) {
@@ -144,93 +138,48 @@ export function disposeSculpture(parts: SculptureParts) {
   materials.forEach(material => material.dispose())
 }
 
-function buildPorousHelix(model: SculptureModel): SculptureParts {
-  const { radius, height, count, openness, twist, palette, partFinishes } = model
-  const rotor = new Group()
-  const base = new Group()
-  rotor.name = 'PorousHelix'
-  const shellMat = finishMaterial(partFinishes.shell, palette.shell)
-  const ribbonMat = finishMaterial(partFinishes.ribbons, palette.ribbons)
-  const coreMat = finishMaterial(partFinishes.core, palette.core, 2.2)
-  const baseMat = finishMaterial(partFinishes.base, palette.base)
-
-  const shell = new Mesh(porousShellGeometry(radius, height, openness), shellMat)
-  shell.name = 'Shell'
-  shell.castShadow = true
-  rotor.add(shell)
-
-  const lip = (t: number, name: string) => {
-    const ring = new Mesh(new TorusGeometry(vaseRadius(t, radius), radius * 0.028, 8, 48), shellMat)
-    ring.name = name
-    ring.rotation.x = Math.PI / 2
-    ring.position.y = t * height
-    ring.castShadow = true
-    return ring
-  }
-  rotor.add(lip(0.995, 'TopLip'))
-  rotor.add(lip(0.02, 'FootLip'))
-
-  const tubeR = Math.max(0.008, radius * 0.018)
-  addLatticeCore(rotor, radius * 0.34, height * 0.86, height * 0.07, tubeR * 1.35, coreMat, 0.15)
-
-  const ribbonWidth = radius * (0.11 + (1 - openness) * 0.05)
-  const turns = twist / 360
-  for (let index = 0; index < count; index++) {
-    const phase = (index / count) * Math.PI * 2
-    const points: Vector3[] = []
-    const steps = 80
-    for (let step = 0; step <= steps; step++) {
-      const t = 0.04 + 0.92 * (step / steps)
-      const angle = phase + turns * Math.PI * 2 * (t - 0.5)
-      const r = vaseRadius(t, radius) * 1.02
-      points.push(new Vector3(Math.cos(angle) * r, t * height, Math.sin(angle) * r))
-    }
-    const ribbon = new Mesh(ribbonGeometry(points, ribbonWidth, 'radial'), ribbonMat)
-    ribbon.name = `Ribbon_${index}`
-    ribbon.castShadow = true
-    rotor.add(ribbon)
-  }
-
-  const disc = new Mesh(new CylinderGeometry(radius * 1.28, radius * 1.38, 0.05, 56), baseMat)
-  disc.name = 'Plinth'
-  disc.position.y = 0.025
-  disc.receiveShadow = true
-  disc.castShadow = true
-  base.add(disc)
-  return { rotor, base }
-}
-
 function buildOrbitalCage(model: SculptureModel): SculptureParts {
-  const { radius, height, count, openness, twist, palette, partFinishes } = model
+  const { radius, height, count, openness, twist, palette, partFinishes, profile } = model
   const rotor = new Group()
   const base = new Group()
   rotor.name = 'OrbitalCage'
-  const bandMat = finishMaterial(partFinishes.shell, palette.shell)
+  const fanMat = finishMaterial(partFinishes.shell, palette.shell)
   const ringMat = finishMaterial(partFinishes.ribbons, palette.ribbons)
   const coreMat = finishMaterial(partFinishes.core, palette.core, 1.15)
   const baseMat = finishMaterial(partFinishes.base, palette.base)
-  const gap = 0.45 + openness * 1.15
-  const bandWidth = radius * (0.16 + (1 - openness) * 0.08)
-  const cy = height * 0.5
+  const plateHeight = height * 0.68
+  const chord = radius * (0.82 - openness * 0.28)
+  const radial = radius * 0.5
+  const foot = height * 0.18
+  const shaftRadius = Math.max(0.03, radius * 0.07)
+  const cy = foot + plateHeight * 0.5
+
+  const shaft = new Mesh(new CylinderGeometry(shaftRadius, shaftRadius * 1.15, plateHeight, 20), coreMat)
+  shaft.name = 'Shaft'
+  shaft.position.y = cy
+  shaft.castShadow = true
+  rotor.add(shaft)
 
   for (let index = 0; index < count; index++) {
-    const tilt = (index / count) * Math.PI + (twist * Math.PI) / 1800
-    const points: Vector3[] = []
-    const steps = 56
-    for (let step = 0; step <= steps; step++) {
-      const u = gap / 2 + (Math.PI * 2 - gap) * (step / steps)
-      const ly = Math.cos(u) * height * 0.4
-      const lx = Math.sin(u) * radius
-      points.push(new Vector3(lx * Math.cos(tilt), cy + ly, lx * Math.sin(tilt)))
+    const angle = (index / count) * Math.PI * 2 + (twist * Math.PI) / 180 * 0.15
+    const fan = new Mesh(vaneGeometry(plateHeight, chord, radius * 0.16, profile, 0.085), fanMat)
+    fan.name = `Fan_${index}`
+    fan.position.set(Math.cos(angle) * radial, foot, Math.sin(angle) * radial)
+    fan.rotation.y = -angle
+    fan.castShadow = true
+    rotor.add(fan)
+
+    for (const fraction of [0.22, 0.55, 0.82]) {
+      const y = foot + plateHeight * fraction
+      const outer = new Vector3(Math.cos(angle) * radial * 0.9, y, Math.sin(angle) * radial * 0.9)
+      const inner = new Vector3(Math.cos(angle) * shaftRadius, y, Math.sin(angle) * shaftRadius)
+      const strut = strutBetween(inner, outer, shaftRadius * 0.32, ringMat)
+      strut.name = `Strut_${index}`
+      rotor.add(strut)
     }
-    const planeNormal = new Vector3(-Math.sin(tilt), 0, Math.cos(tilt))
-    const band = new Mesh(ribbonGeometry(points, bandWidth, planeNormal), bandMat)
-    band.name = `Band_${index}`
-    band.castShadow = true
-    rotor.add(band)
   }
 
-  const equator = new Mesh(new TorusGeometry(radius * 0.96, radius * 0.018, 10, 64), ringMat)
+  const equator = new Mesh(new TorusGeometry(radius * 0.92, radius * 0.04, 12, 64), ringMat)
   equator.name = 'Equator'
   equator.rotation.x = Math.PI / 2
   equator.position.y = cy
@@ -260,7 +209,7 @@ function buildOrbitalCage(model: SculptureModel): SculptureParts {
 }
 
 function buildGlassVanes(model: SculptureModel): SculptureParts {
-  const { radius, height, count, openness, twist, palette, partFinishes } = model
+  const { radius, height, count, openness, twist, palette, partFinishes, profile } = model
   const rotor = new Group()
   const base = new Group()
   rotor.name = 'GlassVanes'
@@ -286,7 +235,7 @@ function buildGlassVanes(model: SculptureModel): SculptureParts {
 
   for (let index = 0; index < count; index++) {
     const angle = (index / count) * Math.PI * 2
-    const vane = new Mesh(vaneGeometry(plateHeight, chord, radius * 0.08), vaneMat)
+    const vane = new Mesh(vaneGeometry(plateHeight, chord, radius * 0.08, profile), vaneMat)
     vane.name = `Vane_${index}`
     vane.position.set(Math.cos(angle) * radial, foot, Math.sin(angle) * radial)
     vane.rotation.y = -angle + (twist * Math.PI) / 180 * 0.08
@@ -361,70 +310,11 @@ function addLatticeCore(
   }
 }
 
-function porousShellGeometry(radius: number, height: number, openness: number) {
-  const rows = 34
-  const cols = 40
-  const positions: number[] = []
-  const indices: number[] = []
-  const push = (x: number, y: number, z: number) => {
-    positions.push(x, y, z)
-    return positions.length / 3 - 1
-  }
-  const outer: number[][] = []
-  const inner: number[][] = []
-  for (let y = 0; y <= rows; y++) {
-    const t = y / rows
-    const r = vaseRadius(t, radius)
-    outer[y] = []
-    inner[y] = []
-    for (let i = 0; i <= cols; i++) {
-      const angle = (i / cols) * Math.PI * 2
-      outer[y][i] = push(Math.cos(angle) * r, t * height, Math.sin(angle) * r)
-      const ri = r * 0.9
-      inner[y][i] = push(Math.cos(angle) * ri, t * height, Math.sin(angle) * ri)
-    }
-  }
-  const solid: boolean[][] = []
-  for (let y = 0; y < rows; y++) {
-    solid[y] = []
-    for (let i = 0; i < cols; i++) {
-      const t = (y + 0.5) / rows
-      const angle = ((i + 0.5) / cols) * Math.PI * 2
-      solid[y][i] = !isPore(t, angle, openness)
-    }
-  }
-  const quad = (a: number, b: number, c: number, d: number) => {
-    indices.push(a, b, c, a, c, d)
-  }
-  for (let y = 0; y < rows; y++) {
-    for (let i = 0; i < cols; i++) {
-      const i1 = i + 1
-      if (!solid[y][i]) {
-        const left = solid[y][(i - 1 + cols) % cols]
-        const right = solid[y][(i + 1) % cols]
-        const below = y === 0 || solid[y - 1][i]
-        const above = y === rows - 1 || solid[y + 1][i]
-        if (below) quad(outer[y][i], outer[y][i1], inner[y][i1], inner[y][i])
-        if (above) quad(outer[y + 1][i1], outer[y + 1][i], inner[y + 1][i], inner[y + 1][i1])
-        if (left) quad(outer[y + 1][i], outer[y][i], inner[y][i], inner[y + 1][i])
-        if (right) quad(outer[y][i1], outer[y + 1][i1], inner[y + 1][i1], inner[y][i1])
-        continue
-      }
-      quad(outer[y][i], outer[y][i1], outer[y + 1][i1], outer[y + 1][i])
-      quad(inner[y][i], inner[y + 1][i], inner[y + 1][i1], inner[y][i1])
-    }
-  }
-  for (let i = 0; i < cols; i++) {
-    quad(outer[0][i], inner[0][i], inner[0][i + 1], outer[0][i + 1])
-    quad(outer[rows][i + 1], inner[rows][i + 1], inner[rows][i], outer[rows][i])
-  }
-  return geometryFrom(positions, indices)
-}
 
-function vaneGeometry(height: number, chord: number, bow: number) {
+function vaneGeometry(height: number, chord: number, bow: number, profile?: number[], thickness = 0.045) {
   const rows = 22
   const cols = 10
-  const thick = Math.max(0.008, chord * 0.035)
+  const thick = Math.max(0.012, chord * thickness)
   const positions: number[] = []
   const indices: number[] = []
   const push = (x: number, y: number, z: number) => {
@@ -434,7 +324,10 @@ function vaneGeometry(height: number, chord: number, bow: number) {
   const widthAt = (t: number) => {
     const belly = Math.sin(Math.PI * Math.min(1, t * 0.9)) ** 0.72
     const foot = Math.sin(Math.min(1, t) * Math.PI)
-    return chord * (0.22 + 0.78 * Math.max(belly, foot * 0.55))
+    const drawn = profile?.length
+      ? profile[Math.min(profile.length - 1, Math.round(t * (profile.length - 1)))] ?? 0
+      : 0
+    return Math.max(chord * 0.12, chord * (0.22 + 0.78 * Math.max(belly, foot * 0.55)) * (1 + drawn * 0.55))
   }
   const grid: number[][] = [[], []]
   for (let side = 0; side < 2; side++) {
@@ -444,7 +337,8 @@ function vaneGeometry(height: number, chord: number, bow: number) {
         const t = y / rows
         const u = x / cols
         const arch = Math.sin(Math.PI * u) * Math.sin(Math.PI * t) * bow
-        grid[side].push(push((u - 0.5) * widthAt(t), t * height, sign * thick + arch))
+        const grain = Math.sin(u * Math.PI * 8) * Math.sin(t * Math.PI * 5) * thick * 0.35
+        grid[side].push(push((u - 0.5) * widthAt(t), t * height, sign * thick + arch + grain))
       }
     }
   }
@@ -483,46 +377,6 @@ function vaneGeometry(height: number, chord: number, bow: number) {
   return geometryFrom(positions, indices)
 }
 
-function ribbonGeometry(points: Vector3[], width: number, axis: 'radial' | Vector3) {
-  const positions: number[] = []
-  const tangent = new Vector3()
-  const side = new Vector3()
-  const radial = new Vector3()
-  const previous = new Vector3()
-  let hasPrevious = false
-  for (let index = 0; index < points.length; index++) {
-    const point = points[index]
-    const prev = points[Math.max(0, index - 1)]
-    const next = points[Math.min(points.length - 1, index + 1)]
-    tangent.subVectors(next, prev)
-    if (tangent.lengthSq() < 1e-8) tangent.set(0, 1, 0)
-    tangent.normalize()
-    if (axis === 'radial') {
-      radial.set(point.x, 0, point.z)
-      if (radial.lengthSq() < 1e-6) radial.set(1, 0, 0)
-      side.crossVectors(tangent, radial.normalize())
-    } else {
-      side.crossVectors(tangent, axis)
-    }
-    if (side.lengthSq() < 1e-6) side.set(0, 1, 0)
-    side.normalize()
-    if (hasPrevious && side.dot(previous) < 0) side.negate()
-    previous.copy(side)
-    hasPrevious = true
-    side.multiplyScalar(width)
-    positions.push(
-      point.x + side.x, point.y + side.y, point.z + side.z,
-      point.x - side.x, point.y - side.y, point.z - side.z,
-    )
-  }
-  const indices: number[] = []
-  const steps = points.length - 1
-  for (let index = 0; index < steps; index++) {
-    const a = index * 2
-    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
-  }
-  return geometryFrom(positions, indices)
-}
 
 function strutBetween(a: Vector3, b: Vector3, radius: number, material: MeshPhysicalMaterial) {
   const dir = new Vector3().subVectors(b, a)
@@ -539,36 +393,6 @@ function geometryFrom(positions: number[], indices: number[]) {
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   return geometry
-}
-
-function vaseRadius(t: number, radius: number) {
-  const knots = [0, 0.12, 0.3, 0.48, 0.66, 0.84, 1]
-  const radii = [0.72, 1, 0.58, 0.4, 0.96, 0.52, 0.84]
-  let index = 0
-  while (index < knots.length - 2 && t > knots[index + 1]) index++
-  const span = knots[index + 1] - knots[index]
-  const u = span > 0 ? (t - knots[index]) / span : 0
-  const smooth = u * u * (3 - 2 * u)
-  return radius * (radii[index] + (radii[index + 1] - radii[index]) * smooth)
-}
-
-function isPore(t: number, angle: number, openness: number) {
-  if (t < 0.07 || t > 0.93) return false
-  const gy = 11
-  const ga = 9
-  const iy = Math.floor(t * gy)
-  const turns = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
-  const ia = Math.floor((turns / (Math.PI * 2)) * ga)
-  if (hash(iy, ia) > 0.18 + openness * 0.62) return false
-  const fy = (t * gy) % 1
-  const fa = ((turns / (Math.PI * 2)) * ga) % 1
-  const margin = 0.28 - openness * 0.12
-  return fy > margin && fy < 1 - margin && fa > margin && fa < 1 - margin
-}
-
-function hash(i: number, j: number) {
-  const value = Math.sin(i * 127.1 + j * 311.7) * 43758.5453
-  return value - Math.floor(value)
 }
 
 function finishMaterial(finish: StudioFinish, color: string, glow = 0) {

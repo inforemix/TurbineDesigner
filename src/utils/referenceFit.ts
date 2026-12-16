@@ -18,7 +18,7 @@ export interface FitResult {
  * Thresholds were checked against the three studio reference photos.
  */
 export async function fitReferenceImage(file: File): Promise<FitResult> {
-  const bitmap = await createImageBitmap(file)
+  const bitmap = await loadBitmap(file)
   try {
     const sample = drawBitmap(bitmap, 48, 80)
     const preview = drawPreview(bitmap, 168)
@@ -28,18 +28,37 @@ export async function fitReferenceImage(file: File): Promise<FitResult> {
       model: fitted.model,
       previewUrl: preview,
       note: fitted.fallback
-        ? 'No clear turbine in this photo. Started a porous helix you can reshape.'
-        : `Matched ${label} from the silhouette. Switch family if the guess is off.`,
+        ? 'No clear turbine in this photo. Started glass vanes. Draw the fan outline to reshape it.'
+        : `Matched ${label}. Draw the fan outline if the shape needs a correction.`,
     }
   } finally {
     bitmap.close()
   }
 }
 
+async function loadBitmap(file: File): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(file)
+  } catch {
+    const url = URL.createObjectURL(file)
+    try {
+      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const element = new Image()
+        element.onload = () => resolve(element)
+        element.onerror = () => reject(new Error('unreadable'))
+        element.src = url
+      })
+      return await createImageBitmap(image)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+}
+
 function modelFromPixels(data: Uint8ClampedArray, width: number, height: number) {
   const rows = qualifyingRows(data, width, height)
   if (rows.length < 6) {
-    return { model: cloneSculpture(SCULPTURE_STARTERS['porous-helix']), fallback: true }
+    return { model: cloneSculpture(SCULPTURE_STARTERS['glass-vanes']), fallback: true }
   }
   let best = [rows[0]]
   let current = [rows[0]]
@@ -52,7 +71,7 @@ function modelFromPixels(data: Uint8ClampedArray, width: number, height: number)
   }
   if (current.length > best.length) best = current
   if (best.length < 6) {
-    return { model: cloneSculpture(SCULPTURE_STARTERS['porous-helix']), fallback: true }
+    return { model: cloneSculpture(SCULPTURE_STARTERS['glass-vanes']), fallback: true }
   }
 
   const spans = best.map(row => row.span)
@@ -64,32 +83,17 @@ function modelFromPixels(data: Uint8ClampedArray, width: number, height: number)
   const flat = Math.min(...core) / Math.max(...core, 1)
   const third = Math.max(1, Math.floor(core.length / 3))
   const growth = average(core.slice(third, third * 2)) / Math.max(average(core.slice(0, third)), 1)
-  const centerL = average(best.map(row => row.luma))
-  const family: SculptureFamily = flat > 0.7 && cv < 0.15
-    ? 'glass-vanes'
-    : growth > 1.25 || centerL > 0.59
-      ? 'orbital-cage'
-      : 'porous-helix'
+  const family: SculptureFamily = flat > 0.7 && cv < 0.15 ? 'glass-vanes' : 'orbital-cage'
 
   const spanFrac = mean / width
   const radius = clamp(0.34 + spanFrac * (family === 'orbital-cage' ? 0.55 : 0.4), 0.32, 0.72)
   const modelHeight = family === 'orbital-cage'
     ? clamp(radius * 2.05, 1, 1.45)
-    : family === 'glass-vanes'
-      ? clamp(1.15 + (1 - spanFrac) * 0.35, 1.05, 1.6)
-      : clamp(1.2 + (1 - spanFrac) * 0.5, 1.15, 1.7)
+    : clamp(1.15 + (1 - spanFrac) * 0.35, 1.05, 1.6)
   const peaks = countPeaks(data, width, height, best[0].y, best[best.length - 1].y)
-  const count = family === 'porous-helix'
-    ? (peaks <= 5 ? 3 : 4)
-    : family === 'glass-vanes'
-      ? (peaks >= 4 ? Math.min(6, peaks) : 4)
-      : 4
-  const openness = clamp(
-    family === 'glass-vanes' ? 0.3 + cv : family === 'orbital-cage' ? 0.48 + (1 - flat) * 0.2 : 0.42 + (1 - flat) * 0.28,
-    0.15,
-    0.8,
-  )
-  const twist = family === 'porous-helix' ? 200 + cv * 40 : family === 'orbital-cage' ? 24 + growth * 8 : 8
+  const count = family === 'glass-vanes' && peaks >= 4 ? Math.min(6, peaks) : 4
+  const openness = clamp(family === 'glass-vanes' ? 0.3 + cv : 0.4 + (1 - flat) * 0.2, 0.15, 0.8)
+  const twist = family === 'orbital-cage' ? 18 + growth * 6 : 8
   const starter = SCULPTURE_STARTERS[family]
   const sampled = samplePalette(data, width, height, best[0].y, best[best.length - 1].y)
   const palette = {
