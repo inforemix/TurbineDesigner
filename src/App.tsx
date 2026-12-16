@@ -15,17 +15,14 @@ import CentralController from './components/ui/CentralController'
 import AirfoilSelector from './components/ui/AirfoilSelector'
 import PhysicsDashboard from './components/ui/PhysicsDashboard'
 import OnboardingModal from './components/ui/OnboardingModal'
-import ReferenceStudio from './components/ui/ReferenceStudio'
 import { TooltipProvider } from './components/ui/tooltip'
 import { ScrollArea } from './components/ui/scroll-area'
 import { Button } from './components/ui/button'
 
 export default function App() {
-  const { mode, updatePhysics, sculptureModel } = useTurbineStore()
+  const { mode, updatePhysics, bodyStyle } = useTurbineStore()
   const isCore = mode === 'core'
-  const isStudio = mode === 'studio'
   const isDrawing = mode === 'draw'
-  const isFocused = isCore || isStudio
   const [leftOpen, setLeftOpen] = useState(true)
   const [rightOpen, setRightOpen] = useState(true)
   useEffect(() => {
@@ -36,9 +33,9 @@ export default function App() {
     <TooltipProvider>
       <div className="w-full h-full flex flex-col bg-background text-foreground">
         <Header />
-        <main className={`flex min-h-0 flex-1 overflow-hidden ${isFocused ? 'flex-col md:flex-row' : ''}`}>
+        <main className={`flex min-h-0 flex-1 overflow-hidden ${isCore ? 'flex-col md:flex-row' : ''}`}>
           {/* Desktop Left Sidebar */}
-          {!isFocused && leftOpen && (
+          {!isCore && leftOpen && (
             <>
               <div className="hidden md:flex md:flex-col w-56 lg:w-64 bg-card border-r border-border shrink-0">
                 <ScrollArea className="flex-1">
@@ -65,7 +62,7 @@ export default function App() {
           )}
 
           {/* Expand button for left sidebar when collapsed */}
-          {!isFocused && !leftOpen && (
+          {!isCore && !leftOpen && (
             <Button
               size="sm"
               variant="ghost"
@@ -92,12 +89,10 @@ export default function App() {
                   <CanvasHint text="Click to add · Drag to reshape · Ctrl+Z undo" />
                 </div>
               )}
-              {isStudio && <CanvasHint text="Drag to orbit · Sliders reshape this sculpture" />}
-              {mode === 'view' && !sculptureModel && <CanvasHint text="Drag to orbit · Scroll to zoom · Auto-rotates when idle" />}
-              {(mode === 'view' || mode === 'core') && sculptureModel && <CanvasHint text="Studio model is on · Open Studio to edit or clear it" />}
+              {mode === 'view' && <CanvasHint text={bodyStyle === 'classic' ? 'Drag to orbit · Scroll to zoom · Auto-rotates when idle' : 'Drag to orbit · Fan body follows the same sliders as the blades'} />}
             </div>
 
-            {!isFocused && (
+            {!isCore && (
               <div className="md:hidden shrink-0">
                 <MobilePresetDrawer />
               </div>
@@ -110,14 +105,8 @@ export default function App() {
             </div>
           )}
 
-          {isStudio && (
-            <div className="max-h-[46%] shrink-0 overflow-y-auto md:max-h-none md:w-80 xl:w-96">
-              <ReferenceStudio />
-            </div>
-          )}
-
           {/* Desktop Right Sidebar */}
-          {!isFocused && rightOpen && (
+          {!isCore && rightOpen && (
             <>
               {/* Collapse button for right sidebar */}
               <Button
@@ -149,7 +138,7 @@ export default function App() {
           )}
 
           {/* Expand button for right sidebar when collapsed */}
-          {!isFocused && !rightOpen && (
+          {!isCore && !rightOpen && (
             <Button
               size="sm"
               variant="ghost"
@@ -162,7 +151,7 @@ export default function App() {
           )}
         </main>
 
-        {!isFocused && <MobileBottomBar />}
+        {!isCore && <MobileBottomBar />}
 
         {/* Overlays */}
         {/* Challenges feature - hidden for v1 release, might add back later */}

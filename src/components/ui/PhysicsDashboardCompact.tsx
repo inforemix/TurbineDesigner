@@ -1,15 +1,20 @@
 import { useState, useMemo } from 'react'
-import { useTurbineStore } from '../../stores/turbineStore'
+import { MATERIAL_PRESETS, useTurbineStore } from '../../stores/turbineStore'
 import { solveDMST } from '../../physics/dmst'
 import { sculptureAero, yieldFromSculpture } from '../../utils/sculptureYield'
+import { fanFromFields } from '../../utils/sculptureModels'
 
 export default function PhysicsDashboardCompact() {
   const [open, setOpen] = useState(true)
-  const { windSpeed, bladeCount, height, thickness, bloomTier, sculptureModel } = useTurbineStore()
+  const { windSpeed, bladeCount, height, thickness, bloomTier, bodyStyle, twist, fanProfile, fanOpenness, fanPalette, materialPreset, materialOverrides } = useTurbineStore()
 
   const classicRadius = 0.5
   const classicChord = thickness * 2 + 0.05
-  const aero = sculptureModel ? sculptureAero(sculptureModel) : null
+  const fan = fanFromFields({
+    bodyStyle, bladeCount, height, twist, thickness, fanProfile, fanOpenness, fanPalette,
+    materialColor: materialOverrides[materialPreset]?.color ?? MATERIAL_PRESETS[materialPreset]?.color,
+  })
+  const aero = fan ? sculptureAero(fan) : null
   const radius = aero?.radius ?? classicRadius
   const chord = aero?.chord ?? classicChord
   const blades = aero?.count ?? bladeCount
@@ -28,8 +33,8 @@ export default function PhysicsDashboardCompact() {
   )
 
   const result = useMemo(
-    () => sculptureModel ? yieldFromSculpture(sculptureModel, windSpeed) : solveDMST(dmstInput),
-    [sculptureModel, windSpeed, dmstInput],
+    () => fan ? yieldFromSculpture(fan, windSpeed) : solveDMST(dmstInput),
+    [fan, windSpeed, dmstInput],
   )
 
   // Capacity factor estimate

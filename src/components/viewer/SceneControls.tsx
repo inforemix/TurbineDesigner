@@ -139,6 +139,48 @@ export default function SceneControls() {
               />
             </div>
 
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Trees</p>
+                <button
+                  type="button"
+                  onClick={() => setEnvironmentConfig({
+                    treeSeed: Math.floor(Math.random() * 1_000_000),
+                    treeCount: environmentConfig.treeCount || 8,
+                  })}
+                  className="rounded-md border border-border px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground hover:border-emerald-500/50 hover:text-emerald-300"
+                >
+                  Random
+                </button>
+              </div>
+              <div className="flex justify-between mb-1.5">
+                <span className="text-[10px] text-muted-foreground">Count</span>
+                <span className="text-xs font-mono text-emerald-400 font-bold">{environmentConfig.treeCount}</span>
+              </div>
+              <Slider
+                min={0} max={24} step={1}
+                value={[environmentConfig.treeCount]}
+                onValueChange={([value]) => setEnvironmentConfig({ treeCount: value })}
+                className="[&_[data-radix-slider-thumb]]:bg-emerald-400 [&_[data-radix-slider-thumb]]:border-emerald-500/50 [&_[data-radix-slider-range]]:bg-emerald-400/60"
+              />
+              <div className="mt-2 grid grid-cols-3 gap-1">
+                {(['oak', 'pine', 'mixed'] as const).map(species => (
+                  <button
+                    key={species}
+                    type="button"
+                    onClick={() => setEnvironmentConfig({ treeSpecies: species })}
+                    className={`h-8 rounded text-[10px] font-semibold uppercase tracking-wide border ${
+                      environmentConfig.treeSpecies === species
+                        ? 'bg-emerald-600/30 border-emerald-500/60 text-emerald-300'
+                        : 'bg-secondary/40 border-border/40 text-muted-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    {species}
+                  </button>
+                ))}
+              </div>
+            </div>
+
           </div>
         </div>
       )}

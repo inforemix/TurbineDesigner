@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Group } from 'three'
 import { useTurbineStore } from '../../stores/turbineStore'
 import { buildSculpture, disposeSculpture, type SculptureModel } from '../../utils/sculptureModels'
 
-export default function SculptureView({ model }: { model: SculptureModel }) {
+export default function SculptureView({ model, children }: { model: SculptureModel; children?: ReactNode }) {
   const rotorPivot = useRef<Group>(null)
   const built = useMemo(() => buildSculpture(model), [model])
   const mounted = useRef(built)
@@ -33,6 +33,7 @@ export default function SculptureView({ model }: { model: SculptureModel }) {
     <>
       <group ref={rotorPivot}>
         <primitive object={built.rotor} />
+        {children}
       </group>
       <primitive object={built.base} />
       <pointLight

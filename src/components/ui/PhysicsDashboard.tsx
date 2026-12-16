@@ -4,9 +4,10 @@
  * Shown in the right sidebar during "view" mode.
  */
 import { useMemo } from 'react'
-import { useTurbineStore } from '../../stores/turbineStore'
+import { MATERIAL_PRESETS, useTurbineStore } from '../../stores/turbineStore'
 import { solveDMST, computePowerCurve } from '../../physics/dmst'
 import { sculptureAero, sculpturePowerCurve, yieldFromSculpture } from '../../utils/sculptureYield'
+import { fanFromFields } from '../../utils/sculptureModels'
 import { Card, CardContent, CardHeader, CardTitle } from './card'
 import { Badge } from './badge'
 import { Label } from './label'
@@ -94,12 +95,16 @@ function MetricRow({
 }
 
 export default function PhysicsDashboard() {
-  const { windSpeed, bladeCount, height, thickness, sculptureModel } = useTurbineStore()
+  const { windSpeed, bladeCount, height, thickness, bodyStyle, twist, fanProfile, fanOpenness, fanPalette, materialPreset, materialOverrides } = useTurbineStore()
 
   // Derive rotor geometry from store params
   const classicRadius = 0.5 // normalised to 1m diameter — scale with height
   const classicChord = thickness * 2 + 0.05
-  const aero = sculptureModel ? sculptureAero(sculptureModel) : null
+  const fan = fanFromFields({
+    bodyStyle, bladeCount, height, twist, thickness, fanProfile, fanOpenness, fanPalette,
+    materialColor: materialOverrides[materialPreset]?.color ?? MATERIAL_PRESETS[materialPreset]?.color,
+  })
+  const aero = fan ? sculptureAero(fan) : null
   const radius = aero?.radius ?? classicRadius
   const chord = aero?.chord ?? classicChord
   const blades = aero?.count ?? bladeCount
@@ -117,13 +122,13 @@ export default function PhysicsDashboard() {
   )
 
   const result = useMemo(
-    () => sculptureModel ? yieldFromSculpture(sculptureModel, windSpeed) : solveDMST(dmstInput),
-    [sculptureModel, windSpeed, dmstInput],
+    () => fan ? yieldFromSculpture(fan, windSpeed) : solveDMST(dmstInput),
+    [fan, windSpeed, dmstInput],
   )
 
   const powerCurve = useMemo(
-    () => sculptureModel ? sculpturePowerCurve(sculptureModel, windSpeed) : computePowerCurve(dmstInput, 7, 35),
-    [sculptureModel, windSpeed, dmstInput],
+    () => fan ? sculpturePowerCurve(fan, windSpeed) : computePowerCurve(dmstInput, 7, 35),
+    [fan, windSpeed, dmstInput],
   )
 
   const peakCp = Math.max(...powerCurve.map((d) => d.cp))

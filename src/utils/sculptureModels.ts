@@ -116,6 +116,39 @@ export function sanitizeSculpture(model: SculptureModel): SculptureModel {
   }
 }
 
+export interface FanFields {
+  bodyStyle: 'classic' | 'orbital' | 'glass'
+  bladeCount: number
+  height: number
+  twist: number
+  thickness: number
+  fanProfile?: number[]
+  fanOpenness?: number
+  fanPalette?: SculpturePalette
+  materialColor?: string
+}
+
+/** Build the orbital or glass fan from the shared turbine sliders. Classic has no fan. */
+export function fanFromFields(fields: FanFields): SculptureModel | null {
+  if (fields.bodyStyle === 'classic') return null
+  const family: SculptureFamily = fields.bodyStyle === 'orbital' ? 'orbital-cage' : 'glass-vanes'
+  const starter = SCULPTURE_STARTERS[family]
+  const radius = clamp(0.32 + fields.thickness * 1.1, 0.28, 0.85)
+  return sanitizeSculpture({
+    ...cloneSculpture(starter),
+    height: fields.height,
+    count: fields.bladeCount,
+    twist: fields.twist,
+    radius,
+    openness: fields.fanOpenness ?? starter.openness,
+    profile: fields.fanProfile,
+    palette: {
+      ...(fields.fanPalette ?? starter.palette),
+      shell: fields.fanPalette?.shell ?? fields.materialColor ?? starter.palette.shell,
+    },
+  })
+}
+
 export function buildSculpture(model: SculptureModel): SculptureParts {
   const spec = sanitizeSculpture(model)
   if (spec.family === 'orbital-cage') return buildOrbitalCage(spec)

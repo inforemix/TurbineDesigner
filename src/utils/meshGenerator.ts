@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { createDetailMesh, type DetailLayer } from './sculptureDetails'
-import { buildSculpture, type SculptureModel } from './sculptureModels'
+import { buildSculpture, fanFromFields, type FanFields } from './sculptureModels'
 import type { Vec2, BladeSection, MaterialPreset, MaterialConfig, SymmetryMode } from '../stores/turbineStore'
 import { MATERIAL_PRESETS } from '../stores/turbineStore'
 import { catmullRomSplineWithHandles, sampleCurve } from './spline'
@@ -12,7 +12,7 @@ import type { AirfoilPresetName } from './airfoil'
  */
 export interface ExportParams {
   detailLayers?: DetailLayer[]
-  sculptureModel?: SculptureModel | null
+  fan?: FanFields
   bladePoints: Vec2[]
   bladeHandles: Vec2[]
   bladeCount: number
@@ -46,11 +46,13 @@ export function generateTurbineMesh(params: ExportParams): THREE.Group {
     materialPreset, materialOverrides,
   } = params
 
-  if (params.sculptureModel) {
-    const parts = buildSculpture(params.sculptureModel)
+  const fan = params.fan ? fanFromFields(params.fan) : null
+  if (fan) {
+    const parts = buildSculpture(fan)
     const sculpture = new THREE.Group()
-    sculpture.name = 'Sculpture'
+    sculpture.name = 'Fan'
     sculpture.add(parts.rotor, parts.base)
+    for (const layer of params.detailLayers ?? []) sculpture.add(createDetailMesh(layer, params.height))
     return sculpture
   }
 

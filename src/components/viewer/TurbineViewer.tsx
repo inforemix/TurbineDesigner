@@ -4,12 +4,14 @@ import { OrbitControls, ContactShadows, Float, Sky } from '@react-three/drei'
 import * as THREE from 'three'
 import { createDetailMesh, type DetailLayer } from '../../utils/sculptureDetails'
 import { useTurbineStore, MATERIAL_PRESETS, type MaterialPreset, DEFAULT_BAMBOO_CONFIG, DEFAULT_QUANTUM_CONFIG, SKY_PRESETS } from '../../stores/turbineStore'
+import { fanFromFields } from '../../utils/sculptureModels'
 import { useThemeStore } from '../../stores/themeStore'
 import { catmullRomSplineWithHandles, sampleCurve } from '../../utils/spline'
 import { resolveProfileData, halfThickNorm } from '../../utils/airfoil'
 import SceneControls from './SceneControls'
 import PhysicsDashboardCompact from '../ui/PhysicsDashboardCompact'
 import SculptureView from './SculptureView'
+import TreeGrove from './TreeGrove'
 
 function easeOutCubic(t: number) { return 1 - Math.pow(1 - t, 3) }
 function easeOutBack(t: number) { const c1 = 1.70158; const c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2) }
@@ -1071,23 +1073,54 @@ function SkyComponent() {
 }
 
 // ── Smart OrbitControls: pause auto-rotate while dragging ─────────────────────
+function useFanModel() {
+  const bodyStyle = useTurbineStore(state => state.bodyStyle)
+  const bladeCount = useTurbineStore(state => state.bladeCount)
+  const height = useTurbineStore(state => state.height)
+  const twist = useTurbineStore(state => state.twist)
+  const thickness = useTurbineStore(state => state.thickness)
+  const fanProfile = useTurbineStore(state => state.fanProfile)
+  const fanOpenness = useTurbineStore(state => state.fanOpenness)
+  const fanPalette = useTurbineStore(state => state.fanPalette)
+  const materialPreset = useTurbineStore(state => state.materialPreset)
+  const materialOverrides = useTurbineStore(state => state.materialOverrides)
+  return useMemo(() => fanFromFields({
+    bodyStyle,
+    bladeCount,
+    height,
+    twist,
+    thickness,
+    fanProfile,
+    fanOpenness,
+    fanPalette,
+    materialColor: materialOverrides[materialPreset]?.color ?? MATERIAL_PRESETS[materialPreset]?.color,
+  }), [bodyStyle, bladeCount, height, twist, thickness, fanProfile, fanOpenness, fanPalette, materialPreset, materialOverrides])
+}
+
 function TurbineContent() {
-  const sculptureModel = useTurbineStore(state => state.sculptureModel)
-  if (sculptureModel) return <SculptureView model={sculptureModel} />
-  return <TurbineMesh />
+  const fan = useFanModel()
+  const detailLayers = useTurbineStore(state => state.detailLayers)
+  const height = useTurbineStore(state => state.height)
+  if (!fan) return <TurbineMesh />
+  return (
+    <SculptureView model={fan}>
+      {detailLayers.map(layer => <SculptureDetail key={layer.id} layer={layer} height={height} />)}
+    </SculptureView>
+  )
 }
 
 function SmartOrbitControls({ isTransitioning }: { isTransitioning: boolean }) {
   const [isDragging, setIsDragging] = useState(false)
-  const { height, sculptureModel } = useTurbineStore()
-  const target: [number, number, number] = [0, sculptureModel ? sculptureModel.height * 0.46 : height * 0.65, 0]
+  const { height, bodyStyle, environmentConfig } = useTurbineStore()
+  const target: [number, number, number] = [0, bodyStyle === 'classic' ? height * 0.65 : height * 0.46, 0]
+  const far = environmentConfig.treeCount > 0 ? 48 : 6
 
   return (
     <OrbitControls
       enableDamping
       dampingFactor={0.05}
       minDistance={1}
-      maxDistance={6}
+      maxDistance={far}
       target={target}
       maxPolarAngle={Math.PI / 2}
       autoRotate={!isDragging}
@@ -1103,7 +1136,7 @@ export default function TurbineViewer({ core = false, active = true }: {
   core?: boolean
   active?: boolean
 }) {
-  const { isTransitioning, mode } = useTurbineStore()
+  const { isTransitioning } = useTurbineStore()
   const { theme } = useThemeStore()
   const isLight = theme === 'light'
 
@@ -1161,6 +1194,7 @@ export default function TurbineViewer({ core = false, active = true }: {
         </Float>
         <WindParticles />
         <GroundPlane />
+        <TreeGrove />
         <ContactShadows position={[0, 0, 0]} opacity={0.5} scale={6} blur={2} far={4} color="#1a3d08" />
 
         {active && <SmartOrbitControls isTransitioning={isTransitioning} />}
@@ -1169,7 +1203,7 @@ export default function TurbineViewer({ core = false, active = true }: {
       {/* Scene controls icon — top-left overlay */}
       <SceneControls />
       {/* Studio keeps yield in its own panel so the sculpture stays visible. */}
-      {!core && mode !== 'studio' && <PhysicsDashboardCompact />}
+      {!core && <PhysicsDashboardCompact />}
     </div>
   )
 }

@@ -38,7 +38,6 @@ export default function Header() {
         {([
           ['draw', 'Draw'],
           ['core', 'Core'],
-          ['studio', 'Studio'],
           ['view', '3D'],
         ] as const).map(([value, label]) => (
           <Button

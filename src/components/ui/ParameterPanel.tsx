@@ -8,6 +8,7 @@ import { Badge } from './badge'
 import { Separator } from './separator'
 import * as THREE from 'three'
 import { turbineCanvasRef, turbineGLRef, turbineSceneRef } from '../viewer/TurbineViewer'
+import FanControls from './FanControls'
 
 // ── Labelled slider row using shadcn components ───────────────────────────────
 function ParamSlider({
@@ -68,7 +69,17 @@ async function handleExportGLB() {
   const store = useTurbineStore.getState()
   const group = generateTurbineMesh({
     detailLayers: store.detailLayers,
-    sculptureModel: store.sculptureModel,
+    fan: {
+      bodyStyle: store.bodyStyle,
+      bladeCount: store.bladeCount,
+      height: store.height,
+      twist: store.twist,
+      thickness: store.thickness,
+      fanProfile: store.fanProfile,
+      fanOpenness: store.fanOpenness,
+      fanPalette: store.fanPalette,
+      materialColor: store.materialOverrides[store.materialPreset]?.color ?? MATERIAL_PRESETS[store.materialPreset]?.color,
+    },
     bladePoints: store.bladePoints,
     bladeHandles: store.bladeHandles,
     bladeCount: store.bladeCount,
@@ -188,6 +199,8 @@ export default function ParameterPanel() {
           ))}
         </div>
       </div>
+
+      <FanControls />
 
       {/* ── Symmetry Mode ─────────────────────────────────────────────── */}
       <div>

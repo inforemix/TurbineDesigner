@@ -12,7 +12,7 @@ An interactive 3D designer for Vertical-Axis Wind Turbine (VAWT) visualization a
 - **Physics Simulation**: Real-time aerodynamic calculations including tip-speed-ratio optimization
 - **Multiple Visualization Modes**: Full viewer, mini preview, side-view canvas with airfoil cross-sections
 - **Theme Support**: Dark/light mode with saved preferences
-- **Reference Studio**: Upload a photo or start from an orbital cage or glass-vane fan. Draw the blade outline, swap finishes, and compare estimated wind yield
+- **Fan bodies**: Orbital cage and glass vanes are body options on the same turbine as the classic blades. Draw the fan outline, upload a reference photo, and export the solid fan as GLB. A reseedable tree ring can sit in the scene behind it.
 
 ## Architecture
 
