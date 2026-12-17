@@ -5,6 +5,7 @@ import { MATERIAL_PRESETS } from '../stores/turbineStore'
 import { catmullRomSplineWithHandles, sampleCurve } from './spline'
 import { resolveProfileData, halfThickNorm } from './airfoil'
 import type { AirfoilPresetName } from './airfoil'
+import { createBaseSupport, type BaseStyle } from './baseSupport'
 
 /**
  * Full parameters for GLB export — mirrors TurbineViewer.TurbineMesh exactly
@@ -29,6 +30,7 @@ export interface ExportParams {
   customNacaT: number
   materialPreset: MaterialPreset
   materialOverrides: Partial<Record<MaterialPreset, Partial<MaterialConfig>>>
+  baseStyle: BaseStyle
 }
 
 /**
@@ -196,10 +198,7 @@ export function generateTurbineMesh(params: ExportParams): THREE.Group {
   bottomRing.rotation.x = Math.PI / 2
   group.add(bottomRing)
 
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.58, 0.04, 48), strutMaterial)
-  disc.name = 'Disc'
-  disc.position.y = height * 0.22
-  group.add(disc)
+  group.add(createBaseSupport(params.baseStyle, height * 0.2))
 
   // ── Radial struts ───────────────────────────────────────────────────────────
   for (let b = 0; b < bladeCount; b++) {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useTurbineStore, type SkyPreset, type GroundTexture, GROUND_COLORS } from '../../stores/turbineStore'
+import { useTurbineStore, type SkyPreset, GRASS_PRESETS } from '../../stores/turbineStore'
 import { Slider } from '../ui/slider'
 
 const SKY_ICONS: Record<SkyPreset, string> = {
@@ -80,63 +80,23 @@ export default function SceneControls() {
               />
             </div>
 
-            {/* ── Ground Texture ─────────────────────────────────── */}
             <div>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">Ground Texture</p>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">Ground</p>
               <div className="grid grid-cols-5 gap-1">
-                {(['grass', 'sand', 'dirt', 'concrete', 'rock'] as GroundTexture[]).map(texture => (
+                {GRASS_PRESETS.map(preset => (
                   <button
-                    key={texture}
-                    onClick={() => setEnvironmentConfig({
-                      groundTexture: texture,
-                      groundColor: GROUND_COLORS[texture][2],
-                    })}
-                    className={`h-9 rounded text-xs font-medium transition-all border capitalize flex items-center justify-center ${
-                      environmentConfig.groundTexture === texture
+                    key={preset.id}
+                    onClick={() => setEnvironmentConfig({ grassPreset: preset.id })}
+                    className={`h-9 rounded text-[10px] font-medium transition-all border flex items-center justify-center ${
+                      environmentConfig.grassPreset === preset.id
                         ? 'bg-emerald-600/30 border-emerald-500/60 text-emerald-300'
                         : 'bg-secondary/40 border-border/40 text-muted-foreground hover:bg-secondary hover:border-border'
                     }`}
                   >
-                    {texture}
+                    {preset.label}
                   </button>
                 ))}
               </div>
-            </div>
-
-            {/* ── Ground Color ───────────────────────────────────── */}
-            <div>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">Ground Color</p>
-              <div className="flex gap-1.5">
-                {GROUND_COLORS[environmentConfig.groundTexture].map((color, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setEnvironmentConfig({ groundColor: color })}
-                    title={color}
-                    className={`flex-1 h-7 rounded-md border-2 transition-all ${
-                      environmentConfig.groundColor === color
-                        ? 'border-white/70 scale-105 shadow-md'
-                        : 'border-white/20 hover:border-white/50 hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: color }}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* ── Color Variation ────────────────────────────────── */}
-            <div>
-              <div className="flex justify-between mb-1.5">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Variation</p>
-                <span className="text-xs font-mono text-emerald-400 font-bold">
-                  {Math.round(environmentConfig.groundColorVariation * 100)}%
-                </span>
-              </div>
-              <Slider
-                min={0} max={1} step={0.05}
-                value={[environmentConfig.groundColorVariation]}
-                onValueChange={([v]) => setEnvironmentConfig({ groundColorVariation: v })}
-                className="[&_[data-radix-slider-thumb]]:bg-emerald-400 [&_[data-radix-slider-thumb]]:border-emerald-500/50 [&_[data-radix-slider-range]]:bg-emerald-400/60"
-              />
             </div>
 
             <div>
@@ -146,7 +106,7 @@ export default function SceneControls() {
                   type="button"
                   onClick={() => setEnvironmentConfig({
                     treeSeed: Math.floor(Math.random() * 1_000_000),
-                    treeCount: environmentConfig.treeCount || 8,
+                    treeCount: environmentConfig.treeCount || 3,
                   })}
                   className="rounded-md border border-border px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground hover:border-emerald-500/50 hover:text-emerald-300"
                 >

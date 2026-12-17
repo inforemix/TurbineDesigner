@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { useTurbineStore, MATERIAL_PRESETS } from '../../stores/turbineStore'
 import { catmullRomSplineWithHandles } from '../../utils/spline'
 import { resolveProfileData, halfThickNorm } from '../../utils/airfoil'
+import BaseSupport from './BaseSupport'
 
 function MiniTurbineMesh() {
   const { bladePoints, bladeHandles, bladeCount, height, twist, taper, symmetryMode, materialPreset, curveSmoothing,
@@ -130,7 +131,7 @@ function MiniTurbineMesh() {
           <torusGeometry args={[0.18, 0.012, 6, 20]} />
         </mesh>
       </group>
-      {/* Bottom base disk - static, no spinning */}
+      <BaseSupport y={turbineHeight * 0.2} />
       <mesh position={[0, turbineHeight * 0.25, 0]} rotation={[Math.PI / 2, 0, 0]} material={strutMat}>
         <torusGeometry args={[0.18, 0.012, 6, 20]} />
       </mesh>
@@ -160,34 +161,32 @@ function MiniSceneControls() {
 
 export default function MiniTurbineViewer() {
   const containerRef = useRef<HTMLDivElement>(null)
+  const background = '#eef3f8'
 
   return (
     <div
       ref={containerRef}
-      className="rounded-xl overflow-hidden border border-teal/20 relative select-none"
-      style={{ width: 200, height: 200, background: '#0a0e1a', cursor: 'grab' }}
+      className="rounded-xl overflow-hidden border border-slate-200 relative select-none"
+      style={{ width: 200, height: 200, background, cursor: 'grab' }}
     >
       <Canvas
         camera={{ position: [1.4, 1.2, 1.4], fov: 45 }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.2 }}
+        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.25 }}
       >
-        <color attach="background" args={['#0a0e1a']} />
-        <ambientLight intensity={0.4} />
-        <directionalLight position={[2, 3, 1]} intensity={1.0} />
-        <pointLight position={[-1, 2, -1]} intensity={0.3} color="#5eead4" />
-        <pointLight position={[1, 0.5, 1]} intensity={0.15} color="#a78bfa" />
+        <color attach="background" args={[background]} />
+        <hemisphereLight args={['#f7fbff', '#d5e4c4', 0.95]} />
+        <ambientLight intensity={0.55} />
+        <directionalLight position={[2.4, 3.2, 1.6]} intensity={1.7} color="#fffaf2" />
         <MiniTurbineMesh />
         <MiniSceneControls />
       </Canvas>
 
-      {/* Corner label */}
-      <div className="absolute top-1.5 left-2 text-[8px] text-teal/40 pointer-events-none font-mono tracking-widest uppercase">
+      <div className="absolute top-1.5 left-2 text-[8px] pointer-events-none font-mono tracking-widest uppercase text-slate-500">
         3D
       </div>
 
-      {/* Bottom hint */}
       <div className="absolute bottom-1 left-0 right-0 flex items-center justify-center pointer-events-none">
-        <span className="text-[7px] text-teal/30 tracking-wider">drag to orbit · scroll zoom</span>
+        <span className="text-[7px] tracking-wider text-slate-500">drag to orbit · scroll zoom</span>
       </div>
     </div>
   )

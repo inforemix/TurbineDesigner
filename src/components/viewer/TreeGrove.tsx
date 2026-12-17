@@ -27,11 +27,11 @@ export default function TreeGrove() {
       const tree = new ThreeJSTreeGen({
         species,
         seed: Math.floor(random() * 1_000_000),
-        height: 3.2 + random() * 3.4,
+        height: 2.4 + random() * 1.4,
         detail: 'balanced',
       })
-      const angle = random() * Math.PI * 2
-      const distance = 7 + random() * 9
+      const angle = Math.PI + (index - (treeCount - 1) / 2) * 0.72 + (random() - 0.5) * 0.18
+      const distance = 3.2 + random() * 0.45
       tree.position.set(Math.cos(angle) * distance, 0, Math.sin(angle) * distance)
       tree.rotation.y = random() * Math.PI * 2
       group.add(tree)

@@ -3,6 +3,7 @@ import { generateParametricProfile } from '../utils/profileGenerator'
 import type { AirfoilPresetName } from '../utils/airfoil'
 import type { DetailLayer } from '../utils/sculptureDetails'
 import type { SculptureModel } from '../utils/sculptureModels'
+import type { BaseStyle } from '../utils/baseSupport'
 import { solveDMST } from '../physics/dmst'
 import { rotorFromCurve } from '../utils/rotor'
 import { LIBRARY } from '../data/library'
@@ -71,6 +72,7 @@ export interface SavedDesign {
   thickness: number
   symmetryMode: SymmetryMode
   materialPreset: MaterialPreset
+  baseStyle?: BaseStyle
   chordCurve: Vec2[]
   twistCurve: Vec2[]
   airfoilPreset: AirfoilPresetName
@@ -186,15 +188,13 @@ export const DEFAULT_QUANTUM_CONFIG: QuantumConfig = {
 
 // ── Environment (Sky & Ground) configuration ────────────────────────────────────
 export type SkyPreset = 'sunny' | 'cloudy' | 'sunset' | 'stormy' | 'night'
-export type GroundTexture = 'grass' | 'sand' | 'dirt' | 'concrete' | 'rock'
+export type GrassPreset = 'meadow' | 'lawn' | 'pasture' | 'woodland' | 'dirt'
 
 export interface EnvironmentConfig {
   skyPreset: SkyPreset
   cloudIntensity: number  // 0-1
   turbidity: number       // 0-10 for Preetham sky
-  groundTexture: GroundTexture
-  groundColor: string     // hex color
-  groundColorVariation: number  // 0-1 for texture variation
+  grassPreset: GrassPreset
   treeCount: number
   treeSeed: number
   treeSpecies: TreeSpecies
@@ -204,10 +204,8 @@ export const DEFAULT_ENVIRONMENT_CONFIG: EnvironmentConfig = {
   skyPreset: 'sunny',
   cloudIntensity: 0.3,
   turbidity: 4,
-  groundTexture: 'grass',
-  groundColor: '#3a6b1e',
-  groundColorVariation: 0.4,
-  treeCount: 0,
+  grassPreset: 'meadow',
+  treeCount: 3,
   treeSeed: 734,
   treeSpecies: 'mixed',
 }
@@ -241,14 +239,13 @@ export const SKY_PRESETS: Record<SkyPreset, { turbidity: number; sunPosition: [n
   },
 }
 
-// Ground texture color presets
-export const GROUND_COLORS: Record<GroundTexture, string[]> = {
-  grass: ['#2d5517', '#3a6b1e', '#4a8024', '#5a9a34', '#6ab844'],
-  sand: ['#c9a367', '#d4b896', '#e0c4a0', '#cdb8a0', '#b8a08c'],
-  dirt: ['#6b5d54', '#8b7355', '#9d7e5d', '#a88f6b', '#8b6f47'],
-  concrete: ['#8a8a8a', '#9a9a9a', '#b0b0b0', '#c0c0c0', '#808080'],
-  rock: ['#6b6b6b', '#7b7b7b', '#8b8b8b', '#9b9b9b', '#a5a5a5'],
-}
+export const GRASS_PRESETS: { id: GrassPreset, label: string }[] = [
+  { id: 'meadow', label: 'Meadow' },
+  { id: 'lawn', label: 'Lawn' },
+  { id: 'pasture', label: 'Pasture' },
+  { id: 'woodland', label: 'Woods' },
+  { id: 'dirt', label: 'Dirt' },
+]
 
 // Preset blade curves
 const PRESETS: Record<string, Vec2[]> = {
@@ -414,6 +411,8 @@ interface TurbineState {
   // Material
   materialPreset: MaterialPreset
   setMaterialPreset: (preset: MaterialPreset) => void
+  baseStyle: BaseStyle
+  setBaseStyle: (style: BaseStyle) => void
   neonConfig: NeonConfig
   setNeonConfig: (partial: Partial<NeonConfig>) => void
   bambooConfig: BambooConfig
@@ -735,6 +734,8 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
 
   materialPreset: 'teal-metal' as MaterialPreset,
   setMaterialPreset: (preset) => { set({ materialPreset: preset }); get().updatePhysics() },
+  baseStyle: 'orbital',
+  setBaseStyle: (style) => set({ baseStyle: style }),
   neonConfig: { ...DEFAULT_NEON_CONFIG },
   setNeonConfig: (partial) => set(s => ({ neonConfig: { ...s.neonConfig, ...partial } })),
   bambooConfig: { ...DEFAULT_BAMBOO_CONFIG },
@@ -857,6 +858,7 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
       thickness: s.thickness,
       symmetryMode: s.symmetryMode,
       materialPreset: s.materialPreset,
+      baseStyle: s.baseStyle,
       chordCurve: s.chordCurve.map(p => ({ ...p })),
       twistCurve: s.twistCurve.map(p => ({ ...p })),
       airfoilPreset: s.airfoilPreset,
@@ -885,6 +887,7 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
       thickness: design.thickness,
       symmetryMode: design.symmetryMode,
       materialPreset: materialFromDesign(design),
+      baseStyle: design.baseStyle === 'glass' ? 'glass' : 'orbital',
       chordCurve: design.chordCurve.map(p => ({ ...p })),
       twistCurve: design.twistCurve.map(p => ({ ...p })),
       airfoilPreset: design.airfoilPreset ?? 'symmetric',

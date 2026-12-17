@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTurbineStore, type BloomTier, type SymmetryMode, type MaterialPreset, MATERIAL_PRESETS, type NeonPattern, type BambooPattern, type QuantumFlowType, type MaterialConfig } from '../../stores/turbineStore'
+import type { BaseStyle } from '../../utils/baseSupport'
 import DistributionEditor from './DistributionEditor'
 import { Slider } from './slider'
 import { Button } from './button'
@@ -87,6 +88,7 @@ async function handleExportGLB() {
     customNacaT: store.customNacaT,
     materialPreset: store.materialPreset,
     materialOverrides: store.materialOverrides,
+    baseStyle: store.baseStyle,
   })
   const blob = await exportToGLB(group)
   const url = URL.createObjectURL(blob)
@@ -121,6 +123,7 @@ export default function ParameterPanel() {
     isSpinning, setIsSpinning,
     symmetryMode, setSymmetryMode,
     materialPreset, setMaterialPreset,
+    baseStyle, setBaseStyle,
     materialOverrides, setMaterialOverride, resetMaterialOverride,
     neonConfig, setNeonConfig,
     bambooConfig, setBambooConfig,
@@ -280,6 +283,7 @@ export default function ParameterPanel() {
       <Separator className="bg-border/20 my-3" />
       <ReferenceUpload />
       <ExtrusionControls />
+      <BasePicker style={baseStyle} onChange={setBaseStyle} />
 
       {/* ── Material (view mode only) ─────────────────────────────────── */}
       {mode === 'view' && (
@@ -641,6 +645,30 @@ export default function ParameterPanel() {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+function BasePicker({ style, onChange }: { style: BaseStyle, onChange: (style: BaseStyle) => void }) {
+  return (
+    <div className="flex flex-col gap-2 pt-3">
+      <Label className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Base</Label>
+      <div className="grid grid-cols-2 gap-2">
+        {(['orbital', 'glass'] as const).map(option => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => onChange(option)}
+            className={`h-10 rounded-lg border text-xs font-semibold capitalize ${
+              style === option
+                ? 'bg-teal/30 text-teal border-teal/40'
+                : 'bg-secondary/50 text-muted-foreground hover:bg-secondary hover:border-teal/30'
+            }`}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
