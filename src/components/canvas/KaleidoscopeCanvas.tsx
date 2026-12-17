@@ -1499,7 +1499,7 @@ export default function KaleidoscopeCanvas() {
           onClick={undo}
           disabled={!canUndo}
           title="Undo (Ctrl+Z)"
-          className="w-10 h-10 rounded-lg flex items-center justify-center transition-all border border-border/40 bg-surface/80 backdrop-blur-sm disabled:opacity-30 hover:border-teal/40 hover:text-teal text-text-dim"
+          className="w-8 h-8 rounded-lg flex items-center justify-center transition-all border border-border/40 bg-surface/80 backdrop-blur-sm disabled:opacity-30 hover:border-teal/40 hover:text-teal text-text-dim"
         >
           <Undo2 size={24} />
         </button>
@@ -1507,14 +1507,14 @@ export default function KaleidoscopeCanvas() {
           onClick={redo}
           disabled={!canRedo}
           title="Redo (Ctrl+Y)"
-          className="w-10 h-10 rounded-lg flex items-center justify-center transition-all border border-border/40 bg-surface/80 backdrop-blur-sm disabled:opacity-30 hover:border-teal/40 hover:text-teal text-text-dim"
+          className="w-8 h-8 rounded-lg flex items-center justify-center transition-all border border-border/40 bg-surface/80 backdrop-blur-sm disabled:opacity-30 hover:border-teal/40 hover:text-teal text-text-dim"
         >
           <Redo2 size={24} />
         </button>
         <button
           onClick={() => setSnapToGrid(!snapToGrid)}
           title="Snap to grid"
-          className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all border bg-surface/80 backdrop-blur-sm ${
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all border bg-surface/80 backdrop-blur-sm ${
             snapToGrid ? 'border-teal/50 text-teal' : 'border-border/40 text-text-dim hover:border-teal/30'
           }`}
         >
@@ -1525,14 +1525,14 @@ export default function KaleidoscopeCanvas() {
             if (bladePoints.length > 0) clearBlade()
           }}
           title="Clear all points"
-          className="w-10 h-10 rounded-lg flex items-center justify-center transition-all border border-border/40 bg-surface/80 backdrop-blur-sm hover:border-red-500/40 hover:text-red-400 text-text-dim"
+          className="w-8 h-8 rounded-lg flex items-center justify-center transition-all border border-border/40 bg-surface/80 backdrop-blur-sm hover:border-red-500/40 hover:text-red-400 text-text-dim"
         >
           <X size={24} />
         </button>
         <button
           onClick={resetAllHandles}
           title="Reset all bezier handles to auto"
-          className="w-10 h-10 rounded-lg flex items-center justify-center transition-all border border-border/40 bg-surface/80 backdrop-blur-sm hover:border-violet-400/40 hover:text-violet-400 text-text-dim"
+          className="w-8 h-8 rounded-lg flex items-center justify-center transition-all border border-border/40 bg-surface/80 backdrop-blur-sm hover:border-violet-400/40 hover:text-violet-400 text-text-dim"
         >
           <Spline size={24} />
         </button>
@@ -1544,7 +1544,7 @@ export default function KaleidoscopeCanvas() {
         <button
           onClick={handleDice}
           title="Random shape (cycles through 6 generators)"
-          className="w-10 h-10 rounded-lg flex items-center justify-center transition-all border border-border/40 bg-surface/80 backdrop-blur-sm hover:border-amber-400/50 hover:text-amber-400 text-text-dim"
+          className="w-8 h-8 rounded-lg flex items-center justify-center transition-all border border-border/40 bg-surface/80 backdrop-blur-sm hover:border-amber-400/50 hover:text-amber-400 text-text-dim"
         >
           <Dices size={24} />
         </button>
@@ -1554,7 +1554,7 @@ export default function KaleidoscopeCanvas() {
           <button
             onClick={() => setShowShapes(v => !v)}
             title="Shape presets"
-            className={`px-3 h-10 rounded-lg flex items-center gap-2 text-sm font-medium transition-all border backdrop-blur-sm ${
+            className={`px-2.5 h-8 rounded-lg flex items-center gap-2 text-sm font-medium transition-all border backdrop-blur-sm ${
               showShapes
                 ? 'border-violet-400/50 text-violet-400 bg-violet-400/10'
                 : 'border-border/40 text-text-dim bg-surface/80 hover:border-violet-400/30 hover:text-violet-400'
@@ -1607,7 +1607,7 @@ export default function KaleidoscopeCanvas() {
         <button
           onClick={() => setShowMiniPreview(v => !v)}
           title="Toggle 3D preview"
-          className={`px-3 h-10 rounded-lg flex items-center gap-2 text-sm font-medium transition-all border backdrop-blur-sm ${
+          className={`px-2.5 h-8 rounded-lg flex items-center gap-2 text-sm font-medium transition-all border backdrop-blur-sm ${
             showMiniPreview ? 'border-teal/50 text-teal bg-teal/10' : 'border-border/40 text-text-dim bg-surface/80 hover:border-teal/30'
           }`}
         >

@@ -98,11 +98,11 @@ export default function SceneControls() {
                     aria-pressed={environmentConfig.treeSpecies === plant.id}
                     onClick={() => setEnvironmentConfig({ treeSpecies: plant.id })}
                   >
-                    <span className="scene-thumb" data-plant={plant.id}>
-                      <LeafIcon />
+                    <LeafIcon />
+                    <span>
+                      <b>{plant.name}</b>
+                      <small>{plant.note}</small>
                     </span>
-                    <b>{plant.name}</b>
-                    <small>{plant.note}</small>
                   </button>
                 ))}
                 {plants.length === 0 && <p className="scene-empty">No plants match that search.</p>}

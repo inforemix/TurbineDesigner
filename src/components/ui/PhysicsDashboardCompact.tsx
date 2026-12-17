@@ -52,7 +52,7 @@ export default function PhysicsDashboardCompact() {
       <button
         onClick={() => setOpen(o => !o)}
         title="Physics Dashboard"
-        className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg transition-all border shadow-md backdrop-blur-md ${
+        className={`w-8 h-8 rounded-xl flex items-center justify-center text-lg transition-all border shadow-md backdrop-blur-md ${
           open
             ? 'bg-amber-500/30 border-amber-400/60 text-amber-300 shadow-amber-500/20'
             : 'bg-card/80 border-border/60 text-muted-foreground hover:bg-card hover:text-foreground hover:border-border'
@@ -71,7 +71,7 @@ export default function PhysicsDashboardCompact() {
               className="text-muted-foreground hover:text-foreground transition-colors text-sm px-1">✕</button>
           </div>
 
-          <div className="p-4 flex flex-col gap-4">
+          <div className="p-3 flex flex-col gap-3">
 
             {/* Status & Power Card */}
             <div className="grid grid-cols-2 gap-3">

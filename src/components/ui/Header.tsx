@@ -14,7 +14,7 @@ export default function Header() {
 
   return (
     <header
-      className="h-14 shrink-0 flex items-center justify-between px-2 sm:px-6 border-b border-border bg-card backdrop-blur-md z-40"
+      className="h-12 shrink-0 flex items-center justify-between px-3 sm:px-4 border-b border-border bg-card z-40"
     >
       {/* ── Logo ──────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-3 min-w-0">
@@ -63,7 +63,7 @@ export default function Header() {
               aria-label="Save and load designs"
               aria-expanded={showSave}
               onClick={() => setShowSave(v => !v)}
-              className={`h-10 px-3 text-sm font-semibold border-border bg-background transition-colors ${
+              className={`h-8 px-2.5 text-[13px] font-semibold border-border bg-background transition-colors ${
                 showSave ? 'text-teal border-teal/40 bg-teal/5' : 'text-muted-foreground hover:text-teal hover:border-teal/40'
               }`}
             >

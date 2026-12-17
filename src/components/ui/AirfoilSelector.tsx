@@ -92,7 +92,7 @@ export default function AirfoilSelector() {
       {/* Custom tile */}
       <button
         onClick={() => selectPreset('custom')}
-        className={`w-full h-10 flex items-center gap-2 px-3 rounded-lg border transition-all text-sm font-medium ${
+        className={`w-full h-8 flex items-center gap-2 px-3 rounded-lg border transition-all text-sm font-medium ${
           airfoilPreset === 'custom'
             ? 'border-violet-400/50 bg-violet-400/10 text-violet-400'
             : 'border-border/40 bg-surface/60 text-text-dim hover:border-violet-400/30 hover:text-violet-400'
@@ -173,7 +173,7 @@ export default function AirfoilSelector() {
             <div key={a.name} className="group flex items-center gap-1.5">
               <button
                 onClick={() => loadCustom(a)}
-                className="flex-1 h-10 flex items-center gap-2 px-3 rounded-lg border border-border/30 bg-surface/40 text-text-dim hover:text-violet-400 hover:border-violet-400/30 transition-colors text-sm"
+                className="flex-1 h-8 flex items-center gap-2 px-3 rounded-lg border border-border/30 bg-surface/40 text-text-dim hover:text-violet-400 hover:border-violet-400/30 transition-colors text-sm"
               >
                 <ProfileSVG m={a.m} p={a.p} t={a.t} active={false} />
                 {a.name}
