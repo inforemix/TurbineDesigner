@@ -13,7 +13,7 @@ An interactive 3D designer for Vertical-Axis Wind Turbine (VAWT) visualization a
 - **Multiple Visualization Modes**: Full viewer, mini preview, side-view canvas with airfoil cross-sections
 - **Theme Support**: Dark/light mode with saved preferences
 - **Materials**: Orbital and Glass are finishes on the drawn side profile, and either one can be the base under the rotor. The same loft is what you see, export as GLB, and score for wind yield.
-- **Scene**: The ground is a TreeGen meadow with grass. Three mixed trees stand on it by default.
+- **Scene**: The ground is a 16 m TreeGen meadow, twice the previous pad, so trees can stand farther out. Oak, pine, mixed woodland, African baobab, coast redwood, and jacaranda are in the scene inspector. Three mixed trees are the default.
 
 ## Architecture
 

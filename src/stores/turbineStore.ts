@@ -15,7 +15,7 @@ export interface Vec2 {
 }
 
 export type SymmetryMode = 'pinwheel' | 'snowflake' | 'helix' | 'freeform'
-export type TreeSpecies = 'oak' | 'pine' | 'mixed'
+export type TreeSpecies = 'oak' | 'pine' | 'mixed' | 'baobab' | 'redwood' | 'jacaranda'
 export type AppMode = 'draw' | 'core' | 'view'
 export type BloomTier = 'dormant' | 'seedling' | 'flourishing' | 'radiant'
 

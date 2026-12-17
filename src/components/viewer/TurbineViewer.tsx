@@ -1024,7 +1024,7 @@ function SmartOrbitControls({ isTransitioning }: { isTransitioning: boolean }) {
   const [isDragging, setIsDragging] = useState(false)
   const { height } = useTurbineStore()
   const target: [number, number, number] = [0, height * 0.65, 0]
-  const far = 16
+  const far = 32
 
   return (
     <OrbitControls
@@ -1088,10 +1088,10 @@ export default function TurbineViewer({ core = false, active = true }: {
           shadow-mapSize-height={2048}
           shadow-camera-near={0.5}
           shadow-camera-far={50}
-          shadow-camera-left={-8}
-          shadow-camera-right={8}
-          shadow-camera-top={8}
-          shadow-camera-bottom={-8}
+          shadow-camera-left={-14}
+          shadow-camera-right={14}
+          shadow-camera-top={14}
+          shadow-camera-bottom={-14}
         />
         {/* Sky hemisphere fill — blue sky top, green ground bounce */}
         <hemisphereLight args={['#87ceeb', '#4a8024', 0.8]} />

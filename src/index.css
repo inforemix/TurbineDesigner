@@ -179,7 +179,131 @@
   50%       { opacity: 1;   }
 }
 
-/* Action controls share a pointer cursor. Drawing and orbit surfaces keep their own cursors. */
+/* Scene inspector, following TreeGen Scene Designer docks. */
+.scene-dock {
+  --base: #151d1b;
+  --ink: #ecf3ee;
+  --muted: #a1b5ae;
+  --line: #354641;
+  --well: #222e2a;
+  --accent: #78ddaf;
+  --field: #1b2723;
+  --float: #182420;
+  color: var(--ink);
+  font-family: Inter, Arial, sans-serif;
+  letter-spacing: -0.012em;
+}
+.scene-tool {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--float);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #0003;
+}
+.scene-tool svg { width: 17px; height: 17px; }
+.scene-tool[aria-pressed='true'] { background: var(--accent); color: var(--base); border-color: var(--accent); }
+.scene-inspector {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  width: 280px;
+  max-height: min(75vh, 640px);
+  display: flex;
+  flex-direction: column;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px #0006;
+  overflow: hidden;
+}
+.scene-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  background: #121a18;
+  border-bottom: 1px solid var(--line);
+  padding-right: 4px;
+}
+.scene-title strong {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: var(--base);
+  border-top: 2px solid var(--accent);
+  font-size: 12px;
+  font-weight: 550;
+}
+.scene-title span { flex: 1; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-title button { color: var(--muted); min-width: 28px; min-height: 28px; }
+.scene-scroll { overflow: auto; min-height: 0; }
+.scene-inspector details { border-bottom: 1px solid var(--line); }
+.scene-inspector summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  background: var(--well);
+  font-size: 12px;
+  font-weight: 580;
+  list-style: none;
+}
+.scene-inspector summary::-webkit-details-marker { display: none; }
+.scene-inspector summary::before {
+  content: '';
+  border: 4px solid transparent;
+  border-left: 6px solid var(--muted);
+  transform-origin: 3px 50%;
+}
+.scene-inspector details[open] > summary::before { transform: rotate(90deg); }
+.scene-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 9px; }
+.scene-chips button {
+  min-height: 32px;
+  justify-content: flex-start;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.scene-chips button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--base); }
+.scene-search { display: flex; margin: 8px 9px 0; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--field); }
+.scene-search:focus-within { border-color: var(--accent); }
+.scene-search input { width: 100%; background: none; color: var(--ink); outline: none; font-size: 12px; }
+.scene-search input::placeholder { color: var(--muted); }
+.scene-field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 8px; margin: 8px 11px; font-size: 12px; color: var(--muted); }
+.scene-field output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.scene-field > :last-child { grid-column: 1 / -1; }
+.scene-actions { display: flex; margin: 0 9px 8px; }
+.scene-actions button { flex: 1; min-height: 28px; border-radius: 3px; background: var(--well); color: var(--ink); font-size: 12px; }
+.scene-plants { display: flex; flex-direction: column; padding-bottom: 8px; }
+.scene-plants button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 0;
+  justify-content: flex-start;
+  color: var(--ink);
+  text-align: left;
+}
+.scene-plants button svg { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+.scene-plants button span { display: flex; flex-direction: column; min-width: 0; }
+.scene-plants button b { font-size: 12px; font-weight: 560; }
+.scene-plants button small { color: var(--muted); font-size: 11px; }
+.scene-plants button:hover { background: var(--well); }
+.scene-plants button[aria-pressed='true'] { background: #243832; color: var(--accent); }
+.scene-empty { margin: 8px 12px 12px; color: var(--muted); font-size: 12px; }
+
 :where(button, select, summary, input[type="button"], input[type="submit"], input[type="reset"], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="color"], [role="button"], [role="tab"], [role="switch"], [role="slider"]):not(:disabled):not([aria-disabled="true"]),
 :where(a[href], label:has(:is(input[type="checkbox"], input[type="radio"]):not(:disabled))) {
   cursor: pointer;

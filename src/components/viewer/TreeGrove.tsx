@@ -4,10 +4,13 @@ import { Group } from 'three'
 import { ThreeJSTreeGen } from 'threejs-tree-gen'
 import { useTurbineStore, type TreeSpecies } from '../../stores/turbineStore'
 
-const SPECIES: Record<TreeSpecies, string[]> = {
-  oak: ['English Oak'],
-  pine: ['Scots Pine'],
-  mixed: ['English Oak', 'Scots Pine', 'Silver Birch'],
+const SPECIES: Record<TreeSpecies, { names: string[], height: [number, number] }> = {
+  oak: { names: ['English Oak'], height: [3.2, 4.6] },
+  pine: { names: ['Scots Pine'], height: [3.4, 5.2] },
+  mixed: { names: ['English Oak', 'Scots Pine', 'Silver Birch'], height: [3.0, 4.8] },
+  baobab: { names: ['African Baobab'], height: [4.2, 6.4] },
+  redwood: { names: ['Coast Redwood'], height: [6.5, 9.5] },
+  jacaranda: { names: ['Jacaranda'], height: [3.6, 5.4] },
 }
 
 export default function TreeGrove() {
@@ -23,15 +26,16 @@ export default function TreeGrove() {
     const random = mulberry32(treeSeed)
     const names = SPECIES[treeSpecies]
     for (let index = 0; index < treeCount; index++) {
-      const species = names[Math.floor(random() * names.length)] ?? names[0]
+      const species = names.names[Math.floor(random() * names.names.length)] ?? names.names[0]
+      const [short, tall] = names.height
       const tree = new ThreeJSTreeGen({
         species,
         seed: Math.floor(random() * 1_000_000),
-        height: 2.4 + random() * 1.4,
+        height: short + random() * (tall - short),
         detail: 'balanced',
       })
-      const angle = Math.PI + (index - (treeCount - 1) / 2) * 0.72 + (random() - 0.5) * 0.18
-      const distance = 3.2 + random() * 0.45
+      const angle = (index / Math.max(treeCount, 1)) * Math.PI * 2 + random() * 0.35
+      const distance = 5.2 + random() * 2.4
       tree.position.set(Math.cos(angle) * distance, 0, Math.sin(angle) * distance)
       tree.rotation.y = random() * Math.PI * 2
       group.add(tree)
