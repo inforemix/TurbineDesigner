@@ -23,7 +23,7 @@ export default function SceneControls() {
   })
 
   return (
-    <div className="scene-dock absolute top-3 left-3 z-20">
+    <div className="scene-dock absolute top-3 left-3 z-30">
       <button
         type="button"
         onClick={() => setOpen(value => !value)}
@@ -65,7 +65,7 @@ export default function SceneControls() {
                 <input
                   value={query}
                   onChange={event => setQuery(event.target.value)}
-                  placeholder="Search plants"
+                  placeholder="Search names or tags"
                 />
               </label>
               <label className="scene-field">
@@ -98,11 +98,11 @@ export default function SceneControls() {
                     aria-pressed={environmentConfig.treeSpecies === plant.id}
                     onClick={() => setEnvironmentConfig({ treeSpecies: plant.id })}
                   >
-                    <LeafIcon />
-                    <span>
-                      <b>{plant.name}</b>
-                      <small>{plant.note}</small>
+                    <span className="scene-thumb" data-plant={plant.id}>
+                      <LeafIcon />
                     </span>
+                    <b>{plant.name}</b>
+                    <small>{plant.note}</small>
                   </button>
                 ))}
                 {plants.length === 0 && <p className="scene-empty">No plants match that search.</p>}
