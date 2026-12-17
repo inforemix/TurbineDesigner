@@ -20,7 +20,7 @@ import { ScrollArea } from './components/ui/scroll-area'
 import { Button } from './components/ui/button'
 
 export default function App() {
-  const { mode, updatePhysics, bodyStyle } = useTurbineStore()
+  const { mode, updatePhysics } = useTurbineStore()
   const isCore = mode === 'core'
   const isDrawing = mode === 'draw'
   const [leftOpen, setLeftOpen] = useState(true)
@@ -89,7 +89,7 @@ export default function App() {
                   <CanvasHint text="Click to add · Drag to reshape · Ctrl+Z undo" />
                 </div>
               )}
-              {mode === 'view' && <CanvasHint text={bodyStyle === 'classic' ? 'Drag to orbit · Scroll to zoom · Auto-rotates when idle' : 'Drag to orbit · Fan body follows the same sliders as the blades'} />}
+              {mode === 'view' && <CanvasHint text="Drag to orbit · Scroll to zoom · Auto-rotates when idle" />}
             </div>
 
             {!isCore && (

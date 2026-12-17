@@ -2,9 +2,10 @@ import { create } from 'zustand'
 import { generateParametricProfile } from '../utils/profileGenerator'
 import type { AirfoilPresetName } from '../utils/airfoil'
 import type { DetailLayer } from '../utils/sculptureDetails'
-import { fanFromFields, fanPointsFromSamples, type FanPoint, type SculptureModel, type SculpturePalette } from '../utils/sculptureModels'
+import type { SculptureModel } from '../utils/sculptureModels'
+import { solveDMST } from '../physics/dmst'
+import { rotorFromCurve } from '../utils/rotor'
 import { LIBRARY } from '../data/library'
-import { yieldFromSculpture } from '../utils/sculptureYield'
 export type { AirfoilPresetName }
 
 export interface Vec2 {
@@ -13,12 +14,11 @@ export interface Vec2 {
 }
 
 export type SymmetryMode = 'pinwheel' | 'snowflake' | 'helix' | 'freeform'
-export type BodyStyle = 'classic' | 'orbital' | 'glass'
 export type TreeSpecies = 'oak' | 'pine' | 'mixed'
 export type AppMode = 'draw' | 'core' | 'view'
 export type BloomTier = 'dormant' | 'seedling' | 'flourishing' | 'radiant'
 
-export type MaterialPreset = 'teal-metal' | 'brushed-steel' | 'bamboo-shader' | 'copper-patina' | 'frosted-glass' | 'matte-white' | 'neon-shader' | 'quantum-shader'
+export type MaterialPreset = 'teal-metal' | 'brushed-steel' | 'bamboo-shader' | 'copper-patina' | 'frosted-glass' | 'matte-white' | 'neon-shader' | 'quantum-shader' | 'orbital' | 'glass'
 
 export interface MaterialConfig {
   label: string
@@ -30,6 +30,7 @@ export interface MaterialConfig {
   emissiveIntensity: number
   emissiveColor?: string  // separate emissive color (defaults to base color)
   clearcoat?: number
+  iridescence?: number
 }
 
 // ── Saved custom airfoil profiles ─────────────────────────────────────────────
@@ -57,11 +58,8 @@ function persistCustomAirfoils(a: CustomAirfoil[]) {
 // ── Saved designs ─────────────────────────────────────────────────────────────
 export interface SavedDesign {
   detailLayers?: DetailLayer[]
-  bodyStyle?: BodyStyle
-  fanProfile?: FanPoint[] | number[]
-  fanOpenness?: number
-  fanPalette?: SculpturePalette
-  /** Older studio saves. Loaded into the body fields above. */
+  /** Older saves that picked a fan body. Loaded as the Orbital or Glass material. */
+  bodyStyle?: 'classic' | 'orbital' | 'glass'
   sculptureModel?: SculptureModel | null
   name: string
   timestamp: number
@@ -107,6 +105,8 @@ export const MATERIAL_PRESETS: Record<MaterialPreset, MaterialConfig> = {
   'matte-white':   { label: 'Matte White',   color: '#f0f0f0', metalness: 0.05, roughness: 0.9,  opacity: 1,   transparent: false, emissiveIntensity: 0 },
   'neon-shader':   { label: 'Neon Shader',   color: '#2dd4bf', metalness: 0,    roughness: 0,    opacity: 1,   transparent: false, emissiveIntensity: 0 },
   'quantum-shader': { label: 'Quantum',      color: '#06b6d4', metalness: 0,    roughness: 0,    opacity: 1,   transparent: false, emissiveIntensity: 0 },
+  orbital:         { label: 'Orbital',       color: '#e4eaf2', metalness: 0.78, roughness: 0.16, opacity: 1,   transparent: false, emissiveIntensity: 0, clearcoat: 0.55, iridescence: 1 },
+  glass:           { label: 'Glass',         color: '#f4fbff', metalness: 0.08, roughness: 0.12, opacity: 0.62, transparent: true,  emissiveIntensity: 0, clearcoat: 1, iridescence: 0.95 },
 }
 
 // ── Neon Shader configuration ──────────────────────────────────────────────────
@@ -316,17 +316,10 @@ interface TurbineState {
   // App mode
   detailLayers: DetailLayer[]
   setDetailLayers: (layers: DetailLayer[]) => void
-  bodyStyle: BodyStyle
-  setBodyStyle: (style: BodyStyle) => void
-  fanProfile?: FanPoint[]
-  setFanProfile: (profile: FanPoint[]) => void
-  fanOpenness?: number
-  setFanOpenness: (openness: number) => void
-  fanPalette?: SculpturePalette
   referencePreview: string | null
   referenceNote: string | null
   setReference: (preview: string | null, note: string | null) => void
-  applyFanReference: (model: SculptureModel) => void
+  applyReference: (model: SculptureModel) => void
   mode: AppMode
   setMode: (mode: AppMode) => void
 
@@ -488,92 +481,42 @@ function computeBloomTier(cp: number, windSpeed: number, sweptArea = 1): BloomTi
   return 'radiant'
 }
 
-export function estimateCpFromCurve(points: Vec2[], bladeCount: number): number {
-  if (points.length < 2) return 0
-  const maxCamber = Math.max(...points.map(p => p.y))
-  const avgCamber = points.reduce((sum, p) => sum + p.y, 0) / points.length
-  const solidity = bladeCount * avgCamber * 2
-
-  const dragCp = Math.min(0.25, maxCamber * 0.8)
-  const liftCp = Math.min(0.42, (1 - maxCamber) * 0.5 * Math.min(solidity, 1))
-  return dragCp * 0.4 + liftCp * 0.6
-}
-
 let _skipHistoryPush = false
 
-function normalizeFanPoints(value: FanPoint[] | number[] | undefined): FanPoint[] | undefined {
-  if (!value?.length) return undefined
-  if (typeof value[0] === 'number') return fanPointsFromSamples(value as number[])
-  return (value as FanPoint[]).map(point => ({ ...point }))
+function materialFromDesign(design: SavedDesign): MaterialPreset {
+  if (design.bodyStyle === 'orbital' || design.sculptureModel?.family === 'orbital-cage') return 'orbital'
+  if (design.bodyStyle === 'glass' || design.sculptureModel) return 'glass'
+  return design.materialPreset
 }
 
-function fanFields(state: {
-  bodyStyle: BodyStyle
-  bladeCount: number
-  height: number
-  twist: number
-  thickness: number
-  fanProfile?: FanPoint[] | number[]
-  fanOpenness?: number
-  fanPalette?: SculpturePalette
-  materialPreset: MaterialPreset
-  materialOverrides: Partial<Record<MaterialPreset, Partial<MaterialConfig>>>
-}) {
-  return {
-    bodyStyle: state.bodyStyle,
-    bladeCount: state.bladeCount,
-    height: state.height,
-    twist: state.twist,
-    thickness: state.thickness,
-    fanProfile: normalizeFanPoints(state.fanProfile),
-    fanOpenness: state.fanOpenness,
-    fanPalette: state.fanPalette,
-    materialColor: state.materialOverrides[state.materialPreset]?.color ?? MATERIAL_PRESETS[state.materialPreset]?.color,
-  }
-}
-
-function bodyFromDesign(design: SavedDesign): Pick<TurbineState, 'bodyStyle' | 'fanProfile' | 'fanOpenness' | 'fanPalette' | 'bladeCount' | 'height' | 'twist' | 'thickness'> {
-  const legacy = design.sculptureModel
-  const bodyStyle: BodyStyle = design.bodyStyle
-    ?? (legacy?.family === 'orbital-cage' ? 'orbital' : legacy ? 'glass' : 'classic')
-  return {
-    bodyStyle,
-    fanProfile: normalizeFanPoints(design.fanProfile ?? legacy?.profile),
-    fanOpenness: design.fanOpenness ?? legacy?.openness,
-    fanPalette: design.fanPalette ?? legacy?.palette,
-    bladeCount: legacy && !design.bodyStyle ? legacy.count : design.bladeCount,
-    height: legacy && !design.bodyStyle ? legacy.height : design.height,
-    twist: legacy && !design.bodyStyle ? legacy.twist : design.twist,
-    thickness: legacy && !design.bodyStyle
-      ? Math.min(0.5, Math.max(0.05, (legacy.radius - 0.32) / 1.1))
-      : design.thickness,
-  }
+function curveFromReference(model: SculptureModel): Vec2[] {
+  const samples = model.profile?.length ? model.profile : [0.05, 0.18, 0.28, 0.16, 0.06]
+  const last = Math.max(1, samples.length - 1)
+  const count = Math.min(6, samples.length)
+  return Array.from({ length: count }, (_, index) => {
+    const source = Math.round(index * last / Math.max(1, count - 1))
+    const width = Math.abs(samples[source] ?? 0)
+    return { x: index / Math.max(1, count - 1), y: Math.max(0.02, Math.min(0.42, 0.06 + width * 0.28)) }
+  })
 }
 
 export const useTurbineStore = create<TurbineState>((set, get) => ({
   detailLayers: [],
   setDetailLayers: (detailLayers) => set({ detailLayers }),
-  bodyStyle: 'classic' as BodyStyle,
-  setBodyStyle: (bodyStyle) => { set({ bodyStyle }); get().updatePhysics() },
-  fanProfile: undefined,
-  setFanProfile: (fanProfile) => { set({ fanProfile: fanProfile.length ? fanProfile : undefined }); get().updatePhysics() },
-  fanOpenness: undefined,
-  setFanOpenness: (fanOpenness) => { set({ fanOpenness }); get().updatePhysics() },
-  fanPalette: undefined,
   referencePreview: null,
   referenceNote: null,
   setReference: (referencePreview, referenceNote) => set({ referencePreview, referenceNote }),
-  applyFanReference: (model) => {
-    const bodyStyle: BodyStyle = model.family === 'orbital-cage' ? 'orbital' : 'glass'
+  applyReference: (model) => {
+    const points = curveFromReference(model)
     set({
-      bodyStyle,
+      materialPreset: model.family === 'orbital-cage' ? 'orbital' : 'glass',
+      bladePoints: points,
+      bladeHandles: points.map(() => ({ x: 0, y: 0 })),
       bladeCount: model.count,
       height: model.height,
       twist: model.twist,
       thickness: Math.min(0.5, Math.max(0.05, (model.radius - 0.32) / 1.1)),
-      fanOpenness: model.openness,
-      fanPalette: { ...model.palette },
-      fanProfile: model.profile?.length ? fanPointsFromSamples(model.profile) : undefined,
+      activePreset: null,
     })
     get().updatePhysics()
   },
@@ -791,7 +734,7 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
   },
 
   materialPreset: 'teal-metal' as MaterialPreset,
-  setMaterialPreset: (preset) => set({ materialPreset: preset }),
+  setMaterialPreset: (preset) => { set({ materialPreset: preset }); get().updatePhysics() },
   neonConfig: { ...DEFAULT_NEON_CONFIG },
   setNeonConfig: (partial) => set(s => ({ neonConfig: { ...s.neonConfig, ...partial } })),
   bambooConfig: { ...DEFAULT_BAMBOO_CONFIG },
@@ -801,14 +744,20 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
   environmentConfig: { ...DEFAULT_ENVIRONMENT_CONFIG },
   setEnvironmentConfig: (partial) => set(s => ({ environmentConfig: { ...s.environmentConfig, ...partial } })),
   materialOverrides: {},
-  setMaterialOverride: (preset, partial) => set(s => ({
-    materialOverrides: { ...s.materialOverrides, [preset]: { ...(s.materialOverrides[preset] ?? {}), ...partial } }
-  })),
-  resetMaterialOverride: (preset) => set(s => {
-    const next = { ...s.materialOverrides }
-    delete next[preset]
-    return { materialOverrides: next }
-  }),
+  setMaterialOverride: (preset, partial) => {
+    set(s => ({
+      materialOverrides: { ...s.materialOverrides, [preset]: { ...(s.materialOverrides[preset] ?? {}), ...partial } }
+    }))
+    get().updatePhysics()
+  },
+  resetMaterialOverride: (preset) => {
+    set(s => {
+      const next = { ...s.materialOverrides }
+      delete next[preset]
+      return { materialOverrides: next }
+    })
+    get().updatePhysics()
+  },
 
   windSpeed: 6,
   setWindSpeed: (s) => { set({ windSpeed: s }); get().updatePhysics() },
@@ -827,7 +776,7 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
     if (pts) {
       get().pushHistory()
       get().pushUndo()
-      set({ bladePoints: [...pts], bladeHandles: pts.map(() => ({ x: 0, y: 0 })), activePreset: name, bodyStyle: 'classic' })
+      set({ bladePoints: [...pts], bladeHandles: pts.map(() => ({ x: 0, y: 0 })), activePreset: name })
       get().updatePhysics()
     }
   },
@@ -839,9 +788,7 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
       bladePoints: item.points.map(point => ({ ...point })),
       bladeHandles: item.points.map(() => ({ x: 0, y: 0 })),
       activePreset: item.name,
-      bodyStyle: item.bodyStyle,
-      fanProfile: item.fanPoints?.map(point => ({ ...point })),
-      fanOpenness: item.openness,
+      materialPreset: item.material,
       bladeCount: item.bladeCount ?? get().bladeCount,
       height: item.height ?? get().height,
       twist: item.twist ?? get().twist,
@@ -850,30 +797,23 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
   },
 
   updatePhysics: () => {
-    const state = get()
-    const { bladePoints, bladeCount, windSpeed } = state
-    const fan = fanFromFields(fanFields(state))
-    if (fan) {
-      const result = yieldFromSculpture(fan, windSpeed)
-      const sweptArea = 2 * fan.radius * fan.height
-      set({
-        estimatedCp: result.cp,
-        currentTSR: 3.5,
-        powerOutput: result.power,
-        bloomTier: computeBloomTier(result.cp, windSpeed, sweptArea),
-      })
-      return
-    }
-    const cp = estimateCpFromCurve(bladePoints, bladeCount)
-    const optimalTSR = (4 * Math.PI) / bladeCount
-    const sweptArea = 1.0
-    const power = 0.5 * 1.225 * sweptArea * Math.pow(windSpeed, 3) * cp
-    const tier = computeBloomTier(cp, windSpeed)
+    const { bladePoints, bladeCount, height, thickness, windSpeed, materialPreset, materialOverrides } = get()
+    const roughness = materialOverrides[materialPreset]?.roughness ?? MATERIAL_PRESETS[materialPreset].roughness
+    const rotor = rotorFromCurve(bladePoints, thickness, roughness)
+    const result = solveDMST({
+      windSpeed,
+      radius: rotor.radius,
+      height,
+      numBlades: bladeCount,
+      chord: rotor.chord,
+      tsr: 3.5,
+      cd0: rotor.cd0,
+    })
     set({
-      estimatedCp: cp,
-      currentTSR: optimalTSR,
-      powerOutput: power,
-      bloomTier: tier,
+      estimatedCp: result.cp,
+      currentTSR: 3.5,
+      powerOutput: result.power,
+      bloomTier: computeBloomTier(result.cp, windSpeed, 2 * rotor.radius * height),
     })
   },
 
@@ -909,10 +849,6 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
       name,
       timestamp: Date.now(),
       detailLayers: s.detailLayers,
-      bodyStyle: s.bodyStyle,
-      fanProfile: s.fanProfile ? [...s.fanProfile] : undefined,
-      fanOpenness: s.fanOpenness,
-      fanPalette: s.fanPalette ? { ...s.fanPalette } : undefined,
       bladePoints: s.bladePoints.map(p => ({ ...p })),
       bladeCount: s.bladeCount,
       height: s.height,
@@ -938,14 +874,17 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
     get().pushUndo()
     set({
       detailLayers: design.detailLayers ?? [],
-      ...bodyFromDesign(design),
       referencePreview: null,
       referenceNote: null,
       bladePoints: design.bladePoints.map(p => ({ ...p })),
       bladeHandles: design.bladePoints.map(() => ({ x: 0, y: 0 })),
+      bladeCount: design.bladeCount,
+      height: design.height,
+      twist: design.twist,
       taper: design.taper,
+      thickness: design.thickness,
       symmetryMode: design.symmetryMode,
-      materialPreset: design.materialPreset as MaterialPreset,
+      materialPreset: materialFromDesign(design),
       chordCurve: design.chordCurve.map(p => ({ ...p })),
       twistCurve: design.twistCurve.map(p => ({ ...p })),
       airfoilPreset: design.airfoilPreset ?? 'symmetric',

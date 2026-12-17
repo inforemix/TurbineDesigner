@@ -8,7 +8,7 @@ import { Badge } from './badge'
 import { Separator } from './separator'
 import * as THREE from 'three'
 import { turbineCanvasRef, turbineGLRef, turbineSceneRef } from '../viewer/TurbineViewer'
-import FanControls from './FanControls'
+import ReferenceUpload from './ReferenceUpload'
 
 // ── Labelled slider row using shadcn components ───────────────────────────────
 function ParamSlider({
@@ -69,17 +69,6 @@ async function handleExportGLB() {
   const store = useTurbineStore.getState()
   const group = generateTurbineMesh({
     detailLayers: store.detailLayers,
-    fan: {
-      bodyStyle: store.bodyStyle,
-      bladeCount: store.bladeCount,
-      height: store.height,
-      twist: store.twist,
-      thickness: store.thickness,
-      fanProfile: store.fanProfile,
-      fanOpenness: store.fanOpenness,
-      fanPalette: store.fanPalette,
-      materialColor: store.materialOverrides[store.materialPreset]?.color ?? MATERIAL_PRESETS[store.materialPreset]?.color,
-    },
     bladePoints: store.bladePoints,
     bladeHandles: store.bladeHandles,
     bladeCount: store.bladeCount,
@@ -200,8 +189,6 @@ export default function ParameterPanel() {
         </div>
       </div>
 
-      <FanControls />
-
       {/* ── Symmetry Mode ─────────────────────────────────────────────── */}
       <div>
         <Label className="text-xs uppercase tracking-wider text-muted-foreground block mb-2.5 font-semibold">Symmetry Mode</Label>
@@ -291,6 +278,7 @@ export default function ParameterPanel() {
       </div>
 
       <Separator className="bg-border/20 my-3" />
+      <ReferenceUpload />
       <ExtrusionControls />
 
       {/* ── Material (view mode only) ─────────────────────────────────── */}
@@ -390,7 +378,7 @@ export default function ParameterPanel() {
 
               {/* Third row: Other materials */}
               <div className="grid grid-cols-2 gap-2">
-                {['copper-patina', 'frosted-glass'].map((key) => {
+                {['copper-patina', 'frosted-glass', 'orbital', 'glass'].map((key) => {
                   const mat = MATERIAL_PRESETS[key as MaterialPreset]
                   const ov = materialOverrides[key as MaterialPreset] ?? {}
                   const swatchColor = ov.color ?? mat.color

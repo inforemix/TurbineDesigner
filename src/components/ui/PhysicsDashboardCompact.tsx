@@ -1,41 +1,32 @@
 import { useState, useMemo } from 'react'
 import { MATERIAL_PRESETS, useTurbineStore } from '../../stores/turbineStore'
 import { solveDMST } from '../../physics/dmst'
-import { sculptureAero, yieldFromSculpture } from '../../utils/sculptureYield'
-import { fanFromFields } from '../../utils/sculptureModels'
+import { rotorFromCurve } from '../../utils/rotor'
 
 export default function PhysicsDashboardCompact() {
   const [open, setOpen] = useState(true)
-  const { windSpeed, bladeCount, height, thickness, bloomTier, bodyStyle, twist, fanProfile, fanOpenness, fanPalette, materialPreset, materialOverrides } = useTurbineStore()
+  const { windSpeed, bladeCount, height, thickness, bloomTier, bladePoints, materialPreset, materialOverrides } = useTurbineStore()
 
-  const classicRadius = 0.5
-  const classicChord = thickness * 2 + 0.05
-  const fan = fanFromFields({
-    bodyStyle, bladeCount, height, twist, thickness, fanProfile, fanOpenness, fanPalette,
-    materialColor: materialOverrides[materialPreset]?.color ?? MATERIAL_PRESETS[materialPreset]?.color,
-  })
-  const aero = fan ? sculptureAero(fan) : null
-  const radius = aero?.radius ?? classicRadius
-  const chord = aero?.chord ?? classicChord
-  const blades = aero?.count ?? bladeCount
-  const rotorHeight = aero?.height ?? height
+  const roughness = materialOverrides[materialPreset]?.roughness ?? MATERIAL_PRESETS[materialPreset].roughness
+  const rotor = rotorFromCurve(bladePoints, thickness, roughness)
+  const radius = rotor.radius
+  const chord = rotor.chord
+  const rotorHeight = height
 
   const dmstInput = useMemo(
     () => ({
-      windSpeed: Math.max(windSpeed, 0.5),
-      radius: classicRadius,
+      windSpeed,
+      radius,
       height,
       numBlades: bladeCount,
-      chord: classicChord,
+      chord,
       tsr: 3.5,
+      cd0: rotor.cd0,
     }),
-    [windSpeed, height, bladeCount, classicChord]
+    [windSpeed, height, bladeCount, chord, radius, rotor.cd0]
   )
 
-  const result = useMemo(
-    () => fan ? yieldFromSculpture(fan, windSpeed) : solveDMST(dmstInput),
-    [fan, windSpeed, dmstInput],
-  )
+  const result = useMemo(() => solveDMST(dmstInput), [dmstInput])
 
   // Capacity factor estimate
   const cf = Math.min(result.cp / 0.593, 0.95) * 0.35
@@ -162,12 +153,12 @@ export default function PhysicsDashboardCompact() {
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Blades</span>
-                  <span className="font-mono font-bold text-foreground">{blades}</span>
+                  <span className="font-mono font-bold text-foreground">{bladeCount}</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Solidity (σ)</span>
                   <span className="font-mono font-bold text-foreground">
-                    {(((blades * chord) / (2 * radius)) * (aero?.solidityScale ?? 1)).toFixed(3)}
+                    {((bladeCount * chord) / (2 * radius)).toFixed(3)}
                   </span>
                 </div>
                 <div className="flex justify-between text-xs">

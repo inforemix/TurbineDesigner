@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { createDetailMesh, type DetailLayer } from './sculptureDetails'
-import { buildSculpture, fanFromFields, type FanFields } from './sculptureModels'
 import type { Vec2, BladeSection, MaterialPreset, MaterialConfig, SymmetryMode } from '../stores/turbineStore'
 import { MATERIAL_PRESETS } from '../stores/turbineStore'
 import { catmullRomSplineWithHandles, sampleCurve } from './spline'
@@ -12,7 +11,6 @@ import type { AirfoilPresetName } from './airfoil'
  */
 export interface ExportParams {
   detailLayers?: DetailLayer[]
-  fan?: FanFields
   bladePoints: Vec2[]
   bladeHandles: Vec2[]
   bladeCount: number
@@ -45,16 +43,6 @@ export function generateTurbineMesh(params: ExportParams): THREE.Group {
     airfoilPreset, customNacaM, customNacaP, customNacaT,
     materialPreset, materialOverrides,
   } = params
-
-  const fan = params.fan ? fanFromFields(params.fan) : null
-  if (fan) {
-    const parts = buildSculpture(fan)
-    const sculpture = new THREE.Group()
-    sculpture.name = 'Fan'
-    sculpture.add(parts.rotor, parts.base)
-    for (const layer of params.detailLayers ?? []) sculpture.add(createDetailMesh(layer, params.height))
-    return sculpture
-  }
 
   const group = new THREE.Group()
   if (bladePoints.length < 2) return group
@@ -208,6 +196,11 @@ export function generateTurbineMesh(params: ExportParams): THREE.Group {
   bottomRing.rotation.x = Math.PI / 2
   group.add(bottomRing)
 
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.58, 0.04, 48), strutMaterial)
+  disc.name = 'Disc'
+  disc.position.y = height * 0.22
+  group.add(disc)
+
   // ── Radial struts ───────────────────────────────────────────────────────────
   for (let b = 0; b < bladeCount; b++) {
     const angle = (b / bladeCount) * Math.PI * 2
@@ -293,6 +286,9 @@ function buildExportMaterial(
     side: THREE.DoubleSide,
     clearcoat: mat.clearcoat ?? 0,
     clearcoatRoughness: 0.2,
+    iridescence: mat.iridescence ?? 0,
+    iridescenceIOR: 1.8,
+    iridescenceThicknessRange: [120, 480],
   })
 }
 

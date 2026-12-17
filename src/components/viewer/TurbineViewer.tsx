@@ -4,13 +4,11 @@ import { OrbitControls, ContactShadows, Float, Sky } from '@react-three/drei'
 import * as THREE from 'three'
 import { createDetailMesh, type DetailLayer } from '../../utils/sculptureDetails'
 import { useTurbineStore, MATERIAL_PRESETS, type MaterialPreset, DEFAULT_BAMBOO_CONFIG, DEFAULT_QUANTUM_CONFIG, SKY_PRESETS } from '../../stores/turbineStore'
-import { fanFromFields } from '../../utils/sculptureModels'
 import { useThemeStore } from '../../stores/themeStore'
 import { catmullRomSplineWithHandles, sampleCurve } from '../../utils/spline'
 import { resolveProfileData, halfThickNorm } from '../../utils/airfoil'
 import SceneControls from './SceneControls'
 import PhysicsDashboardCompact from '../ui/PhysicsDashboardCompact'
-import SculptureView from './SculptureView'
 import TreeGrove from './TreeGrove'
 
 function easeOutCubic(t: number) { return 1 - Math.pow(1 - t, 3) }
@@ -390,6 +388,22 @@ function SculptureDetail({ layer, height }: { layer: DetailLayer; height: number
   return <primitive object={mesh} />
 }
 
+function applyOilSlick(material: THREE.MeshPhysicalMaterial, strength: number) {
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+        float iridFresnel = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 1.35);
+        float iridBand = iridFresnel * 1.4 + vViewPosition.y * 0.22;
+        vec3 iridTint = 0.5 + 0.5 * cos(6.28318 * (iridBand + vec3(0.0, 0.33, 0.67)));
+        outgoingLight = mix(outgoingLight, outgoingLight * iridTint + iridTint * 0.55, ${Math.min(0.82, 0.35 + strength * 0.45).toFixed(3)});
+        #include <opaque_fragment>
+      `,
+    )
+  }
+  material.customProgramCacheKey = () => `oilslick-${strength.toFixed(2)}`
+}
+
 function TurbineMesh() {
   const groupRef = useRef<THREE.Group>(null)
   const shaftRef = useRef<THREE.Mesh>(null)
@@ -605,7 +619,7 @@ function TurbineMesh() {
       })
     }
     const transparent = matConfig.transparent || matConfig.opacity < 1
-    return new THREE.MeshPhysicalMaterial({
+    const material = new THREE.MeshPhysicalMaterial({
       color: matConfig.color,
       metalness: matConfig.metalness,
       roughness: matConfig.roughness,
@@ -616,7 +630,12 @@ function TurbineMesh() {
       side: THREE.DoubleSide,
       clearcoat: matConfig.clearcoat ?? 0,
       clearcoatRoughness: 0.2,
+      iridescence: matConfig.iridescence ?? 0,
+      iridescenceIOR: 1.8,
+      iridescenceThicknessRange: [120, 480],
     })
+    if ((matConfig.iridescence ?? 0) > 0.4) applyOilSlick(material, matConfig.iridescence ?? 1)
+    return material
   }, [matConfig, materialPreset, isNeonShader, neonUniforms, isBambooShader, bambooUniforms])
 
   const wireframeMaterial = useMemo(() => new THREE.MeshBasicMaterial({
@@ -765,7 +784,7 @@ function TurbineMesh() {
               geometry={geo}
               material={bladeMaterial}
             />
-            {!isNeonShader && !isBambooShader && <mesh geometry={geo} material={wireframeMaterial} />}
+            {!isNeonShader && !isBambooShader && !matConfig.transparent && <mesh geometry={geo} material={wireframeMaterial} />}
           </group>
         ))}
 
@@ -792,6 +811,9 @@ function TurbineMesh() {
       </group>
 
       {/* Bottom base disk - static, no rotation */}
+      <mesh position={[0, height * 0.22, 0]} material={strutMaterial}>
+        <cylinderGeometry args={[0.55, 0.58, 0.04, 48]} />
+      </mesh>
       <mesh position={[0, height * 0.25, 0]} rotation={[Math.PI / 2, 0, 0]} material={strutMaterial}>
         <torusGeometry args={[0.18, 0.012, 8, 32]} />
       </mesh>
@@ -1073,46 +1095,14 @@ function SkyComponent() {
 }
 
 // ── Smart OrbitControls: pause auto-rotate while dragging ─────────────────────
-function useFanModel() {
-  const bodyStyle = useTurbineStore(state => state.bodyStyle)
-  const bladeCount = useTurbineStore(state => state.bladeCount)
-  const height = useTurbineStore(state => state.height)
-  const twist = useTurbineStore(state => state.twist)
-  const thickness = useTurbineStore(state => state.thickness)
-  const fanProfile = useTurbineStore(state => state.fanProfile)
-  const fanOpenness = useTurbineStore(state => state.fanOpenness)
-  const fanPalette = useTurbineStore(state => state.fanPalette)
-  const materialPreset = useTurbineStore(state => state.materialPreset)
-  const materialOverrides = useTurbineStore(state => state.materialOverrides)
-  return useMemo(() => fanFromFields({
-    bodyStyle,
-    bladeCount,
-    height,
-    twist,
-    thickness,
-    fanProfile,
-    fanOpenness,
-    fanPalette,
-    materialColor: materialOverrides[materialPreset]?.color ?? MATERIAL_PRESETS[materialPreset]?.color,
-  }), [bodyStyle, bladeCount, height, twist, thickness, fanProfile, fanOpenness, fanPalette, materialPreset, materialOverrides])
-}
-
 function TurbineContent() {
-  const fan = useFanModel()
-  const detailLayers = useTurbineStore(state => state.detailLayers)
-  const height = useTurbineStore(state => state.height)
-  if (!fan) return <TurbineMesh />
-  return (
-    <SculptureView model={fan}>
-      {detailLayers.map(layer => <SculptureDetail key={layer.id} layer={layer} height={height} />)}
-    </SculptureView>
-  )
+  return <TurbineMesh />
 }
 
 function SmartOrbitControls({ isTransitioning }: { isTransitioning: boolean }) {
   const [isDragging, setIsDragging] = useState(false)
-  const { height, bodyStyle, environmentConfig } = useTurbineStore()
-  const target: [number, number, number] = [0, bodyStyle === 'classic' ? height * 0.65 : height * 0.46, 0]
+  const { height, environmentConfig } = useTurbineStore()
+  const target: [number, number, number] = [0, height * 0.65, 0]
   const far = environmentConfig.treeCount > 0 ? 48 : 6
 
   return (

@@ -28,8 +28,8 @@ export async function fitReferenceImage(file: File): Promise<FitResult> {
       model: fitted.model,
       previewUrl: preview,
       note: fitted.fallback
-        ? 'No clear turbine in this photo. Started glass vanes. Draw the fan outline to reshape it.'
-        : `Matched ${label}. Draw the fan outline if the shape needs a correction.`,
+        ? 'No clear turbine in this photo. Started a side curve with the Glass material. Draw the outline to reshape it.'
+        : `Matched ${label}. Draw the side curve if the shape needs a correction.`,
     }
   } finally {
     bitmap.close()

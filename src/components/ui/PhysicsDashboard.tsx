@@ -6,8 +6,7 @@
 import { useMemo } from 'react'
 import { MATERIAL_PRESETS, useTurbineStore } from '../../stores/turbineStore'
 import { solveDMST, computePowerCurve } from '../../physics/dmst'
-import { sculptureAero, sculpturePowerCurve, yieldFromSculpture } from '../../utils/sculptureYield'
-import { fanFromFields } from '../../utils/sculptureModels'
+import { rotorFromCurve } from '../../utils/rotor'
 import { Card, CardContent, CardHeader, CardTitle } from './card'
 import { Badge } from './badge'
 import { Label } from './label'
@@ -95,40 +94,31 @@ function MetricRow({
 }
 
 export default function PhysicsDashboard() {
-  const { windSpeed, bladeCount, height, thickness, bodyStyle, twist, fanProfile, fanOpenness, fanPalette, materialPreset, materialOverrides } = useTurbineStore()
+  const { windSpeed, bladeCount, height, thickness, bladePoints, materialPreset, materialOverrides } = useTurbineStore()
 
-  // Derive rotor geometry from store params
-  const classicRadius = 0.5 // normalised to 1m diameter — scale with height
-  const classicChord = thickness * 2 + 0.05
-  const fan = fanFromFields({
-    bodyStyle, bladeCount, height, twist, thickness, fanProfile, fanOpenness, fanPalette,
-    materialColor: materialOverrides[materialPreset]?.color ?? MATERIAL_PRESETS[materialPreset]?.color,
-  })
-  const aero = fan ? sculptureAero(fan) : null
-  const radius = aero?.radius ?? classicRadius
-  const chord = aero?.chord ?? classicChord
-  const blades = aero?.count ?? bladeCount
+  const roughness = materialOverrides[materialPreset]?.roughness ?? MATERIAL_PRESETS[materialPreset].roughness
+  const rotor = rotorFromCurve(bladePoints, thickness, roughness)
+  const radius = rotor.radius
+  const chord = rotor.chord
 
   const dmstInput = useMemo(
     () => ({
-      windSpeed: Math.max(windSpeed, 0.5),
-      radius: classicRadius,
+      windSpeed,
+      radius,
       height,
       numBlades: bladeCount,
-      chord: classicChord,
-      tsr: 3.5, // operating TSR
+      chord,
+      tsr: 3.5,
+      cd0: rotor.cd0,
     }),
-    [windSpeed, height, bladeCount, classicChord]
+    [windSpeed, height, bladeCount, chord, radius, rotor.cd0]
   )
 
-  const result = useMemo(
-    () => fan ? yieldFromSculpture(fan, windSpeed) : solveDMST(dmstInput),
-    [fan, windSpeed, dmstInput],
-  )
+  const result = useMemo(() => solveDMST(dmstInput), [dmstInput])
 
   const powerCurve = useMemo(
-    () => fan ? sculpturePowerCurve(fan, windSpeed) : computePowerCurve(dmstInput, 7, 35),
-    [fan, windSpeed, dmstInput],
+    () => computePowerCurve(dmstInput, 7, 35),
+    [dmstInput]
   )
 
   const peakCp = Math.max(...powerCurve.map((d) => d.cp))
@@ -193,8 +183,8 @@ export default function PhysicsDashboard() {
       <div className="flex flex-col gap-1 bg-secondary/20 rounded-lg p-3 border border-border/20">
         <div className="text-[9px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Configuration</div>
         <MetricRow label="Wind speed" value={windSpeed.toFixed(1)} unit="m/s" />
-        <MetricRow label="Swept area" value={(2 * radius * (aero?.height ?? height)).toFixed(2)} unit="m²" />
-        <MetricRow label="Solidity σ" value={(((blades * chord) / (2 * radius)) * (aero?.solidityScale ?? 1)).toFixed(3)} />
+        <MetricRow label="Swept area" value={(2 * radius * height).toFixed(2)} unit="m²" />
+        <MetricRow label="Solidity σ" value={((bladeCount * chord) / (2 * radius)).toFixed(3)} />
         <MetricRow label="Est. AEP" value={annualEnergy} unit="kWh/yr" color="#fbbf24" />
       </div>
 

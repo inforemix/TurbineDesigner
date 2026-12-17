@@ -6,7 +6,6 @@ export default function PresetBrowser() {
   const activePreset = useTurbineStore(state => state.activePreset)
   const loadLibrary = useTurbineStore(state => state.loadLibrary)
   const clearBlade = useTurbineStore(state => state.clearBlade)
-  const setBodyStyle = useTurbineStore(state => state.setBodyStyle)
   const [query, setQuery] = useState('')
   const designs = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -18,7 +17,7 @@ export default function PresetBrowser() {
     <div className="flex flex-col gap-3">
       <div>
         <span className="text-xs uppercase tracking-[0.16em] text-muted-foreground font-semibold">Library</span>
-        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Pick a turbine the way TreeGen picks a species. The card sets the body and the outline.</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Pick a turbine the way TreeGen picks a species. The card sets the side curve and the material.</p>
       </div>
       <input
         value={query}
@@ -55,7 +54,7 @@ export default function PresetBrowser() {
       })}
       <button
         type="button"
-        onClick={() => { clearBlade(); setBodyStyle('classic') }}
+        onClick={() => clearBlade()}
         className="h-9 rounded-md border border-destructive/30 bg-destructive/5 text-sm font-medium text-destructive hover:border-destructive/50"
       >
         Clear canvas
