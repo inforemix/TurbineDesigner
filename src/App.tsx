@@ -165,11 +165,9 @@ export default function App() {
 
 function CanvasHint({ text }: { text: string }) {
   return (
-    <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none z-10 px-2 w-full flex justify-center">
-      <div className="bg-card/90 backdrop-blur-md rounded-full px-3 sm:px-4 py-1.5 sm:py-2 border border-border text-[9px] sm:text-[10px] text-muted-foreground shadow-lg whitespace-nowrap">
-        {text}
-      </div>
-    </div>
+    <p className="absolute top-3 right-3 z-10 pointer-events-none text-[12px] text-muted-foreground">
+      {text}
+    </p>
   )
 }
 

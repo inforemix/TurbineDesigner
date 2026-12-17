@@ -4,13 +4,13 @@ import { Slider } from '../ui/slider'
 
 const SKY: SkyPreset[] = ['sunny', 'cloudy', 'sunset', 'stormy', 'night']
 
-const VEGETATION: { id: TreeSpecies, name: string, note: string }[] = [
-  { id: 'oak', name: 'English Oak', note: 'Broad crown' },
-  { id: 'pine', name: 'Scots Pine', note: 'Upright conifer' },
-  { id: 'mixed', name: 'Mixed woodland', note: 'Oak, pine, birch' },
-  { id: 'baobab', name: 'African Baobab', note: 'Thick trunk' },
-  { id: 'redwood', name: 'Coast Redwood', note: 'Tall column' },
-  { id: 'jacaranda', name: 'Jacaranda', note: 'Open canopy' },
+const VEGETATION: { id: TreeSpecies, name: string, note: string, image: string }[] = [
+  { id: 'oak', name: 'English Oak', note: 'Broad crown', image: '/trees/oak.png' },
+  { id: 'pine', name: 'Scots Pine', note: 'Upright conifer', image: '/trees/pine.png' },
+  { id: 'mixed', name: 'Mixed woodland', note: 'Oak, pine, birch', image: '/trees/oak.png' },
+  { id: 'baobab', name: 'African Baobab', note: 'Thick trunk', image: '/trees/baobab.png' },
+  { id: 'redwood', name: 'Coast Redwood', note: 'Tall column', image: '/trees/redwood.png' },
+  { id: 'jacaranda', name: 'Jacaranda', note: 'Open canopy', image: '/trees/jacaranda.png' },
 ]
 
 export default function SceneControls() {
@@ -98,7 +98,7 @@ export default function SceneControls() {
                     aria-pressed={environmentConfig.treeSpecies === plant.id}
                     onClick={() => setEnvironmentConfig({ treeSpecies: plant.id })}
                   >
-                    <LeafIcon />
+                    <img src={plant.image} alt="" />
                     <span>
                       <b>{plant.name}</b>
                       <small>{plant.note}</small>
