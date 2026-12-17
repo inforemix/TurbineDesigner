@@ -2,6 +2,11 @@ import { create } from 'zustand'
 import { generateParametricProfile } from '../utils/profileGenerator'
 import type { AirfoilPresetName } from '../utils/airfoil'
 import type { DetailLayer } from '../utils/sculptureDetails'
+import type { SculptureModel } from '../utils/sculptureModels'
+import type { BaseStyle } from '../utils/baseSupport'
+import { solveDMST } from '../physics/dmst'
+import { rotorFromCurve } from '../utils/rotor'
+import { LIBRARY } from '../data/library'
 export type { AirfoilPresetName }
 
 export interface Vec2 {
@@ -10,10 +15,11 @@ export interface Vec2 {
 }
 
 export type SymmetryMode = 'pinwheel' | 'snowflake' | 'helix' | 'freeform'
+export type TreeSpecies = 'oak' | 'pine' | 'mixed' | 'baobab' | 'redwood' | 'jacaranda'
 export type AppMode = 'draw' | 'core' | 'view'
 export type BloomTier = 'dormant' | 'seedling' | 'flourishing' | 'radiant'
 
-export type MaterialPreset = 'teal-metal' | 'brushed-steel' | 'bamboo-shader' | 'copper-patina' | 'frosted-glass' | 'matte-white' | 'neon-shader' | 'quantum-shader'
+export type MaterialPreset = 'teal-metal' | 'brushed-steel' | 'bamboo-shader' | 'copper-patina' | 'frosted-glass' | 'matte-white' | 'neon-shader' | 'quantum-shader' | 'orbital' | 'glass'
 
 export interface MaterialConfig {
   label: string
@@ -25,6 +31,7 @@ export interface MaterialConfig {
   emissiveIntensity: number
   emissiveColor?: string  // separate emissive color (defaults to base color)
   clearcoat?: number
+  iridescence?: number
 }
 
 // ── Saved custom airfoil profiles ─────────────────────────────────────────────
@@ -52,6 +59,9 @@ function persistCustomAirfoils(a: CustomAirfoil[]) {
 // ── Saved designs ─────────────────────────────────────────────────────────────
 export interface SavedDesign {
   detailLayers?: DetailLayer[]
+  /** Older saves that picked a fan body. Loaded as the Orbital or Glass material. */
+  bodyStyle?: 'classic' | 'orbital' | 'glass'
+  sculptureModel?: SculptureModel | null
   name: string
   timestamp: number
   bladePoints: Vec2[]
@@ -62,6 +72,7 @@ export interface SavedDesign {
   thickness: number
   symmetryMode: SymmetryMode
   materialPreset: MaterialPreset
+  baseStyle?: BaseStyle
   chordCurve: Vec2[]
   twistCurve: Vec2[]
   airfoilPreset: AirfoilPresetName
@@ -96,6 +107,8 @@ export const MATERIAL_PRESETS: Record<MaterialPreset, MaterialConfig> = {
   'matte-white':   { label: 'Matte White',   color: '#f0f0f0', metalness: 0.05, roughness: 0.9,  opacity: 1,   transparent: false, emissiveIntensity: 0 },
   'neon-shader':   { label: 'Neon Shader',   color: '#2dd4bf', metalness: 0,    roughness: 0,    opacity: 1,   transparent: false, emissiveIntensity: 0 },
   'quantum-shader': { label: 'Quantum',      color: '#06b6d4', metalness: 0,    roughness: 0,    opacity: 1,   transparent: false, emissiveIntensity: 0 },
+  orbital:         { label: 'Orbital',       color: '#e4eaf2', metalness: 0.78, roughness: 0.16, opacity: 1,   transparent: false, emissiveIntensity: 0, clearcoat: 0.55, iridescence: 1 },
+  glass:           { label: 'Glass',         color: '#f4fbff', metalness: 0.08, roughness: 0.12, opacity: 0.62, transparent: true,  emissiveIntensity: 0, clearcoat: 1, iridescence: 0.95 },
 }
 
 // ── Neon Shader configuration ──────────────────────────────────────────────────
@@ -175,24 +188,26 @@ export const DEFAULT_QUANTUM_CONFIG: QuantumConfig = {
 
 // ── Environment (Sky & Ground) configuration ────────────────────────────────────
 export type SkyPreset = 'sunny' | 'cloudy' | 'sunset' | 'stormy' | 'night'
-export type GroundTexture = 'grass' | 'sand' | 'dirt' | 'concrete' | 'rock'
+export type GrassPreset = 'meadow' | 'lawn' | 'pasture' | 'woodland' | 'dirt'
 
 export interface EnvironmentConfig {
   skyPreset: SkyPreset
   cloudIntensity: number  // 0-1
   turbidity: number       // 0-10 for Preetham sky
-  groundTexture: GroundTexture
-  groundColor: string     // hex color
-  groundColorVariation: number  // 0-1 for texture variation
+  grassPreset: GrassPreset
+  treeCount: number
+  treeSeed: number
+  treeSpecies: TreeSpecies
 }
 
 export const DEFAULT_ENVIRONMENT_CONFIG: EnvironmentConfig = {
   skyPreset: 'sunny',
   cloudIntensity: 0.3,
   turbidity: 4,
-  groundTexture: 'grass',
-  groundColor: '#3a6b1e',
-  groundColorVariation: 0.4,
+  grassPreset: 'meadow',
+  treeCount: 3,
+  treeSeed: 734,
+  treeSpecies: 'mixed',
 }
 
 // Sky preset configurations
@@ -224,14 +239,13 @@ export const SKY_PRESETS: Record<SkyPreset, { turbidity: number; sunPosition: [n
   },
 }
 
-// Ground texture color presets
-export const GROUND_COLORS: Record<GroundTexture, string[]> = {
-  grass: ['#2d5517', '#3a6b1e', '#4a8024', '#5a9a34', '#6ab844'],
-  sand: ['#c9a367', '#d4b896', '#e0c4a0', '#cdb8a0', '#b8a08c'],
-  dirt: ['#6b5d54', '#8b7355', '#9d7e5d', '#a88f6b', '#8b6f47'],
-  concrete: ['#8a8a8a', '#9a9a9a', '#b0b0b0', '#c0c0c0', '#808080'],
-  rock: ['#6b6b6b', '#7b7b7b', '#8b8b8b', '#9b9b9b', '#a5a5a5'],
-}
+export const GRASS_PRESETS: { id: GrassPreset, label: string }[] = [
+  { id: 'meadow', label: 'Meadow' },
+  { id: 'lawn', label: 'Lawn' },
+  { id: 'pasture', label: 'Pasture' },
+  { id: 'woodland', label: 'Woods' },
+  { id: 'dirt', label: 'Dirt' },
+]
 
 // Preset blade curves
 const PRESETS: Record<string, Vec2[]> = {
@@ -299,6 +313,10 @@ interface TurbineState {
   // App mode
   detailLayers: DetailLayer[]
   setDetailLayers: (layers: DetailLayer[]) => void
+  referencePreview: string | null
+  referenceNote: string | null
+  setReference: (preview: string | null, note: string | null) => void
+  applyReference: (model: SculptureModel) => void
   mode: AppMode
   setMode: (mode: AppMode) => void
 
@@ -393,6 +411,8 @@ interface TurbineState {
   // Material
   materialPreset: MaterialPreset
   setMaterialPreset: (preset: MaterialPreset) => void
+  baseStyle: BaseStyle
+  setBaseStyle: (style: BaseStyle) => void
   neonConfig: NeonConfig
   setNeonConfig: (partial: Partial<NeonConfig>) => void
   bambooConfig: BambooConfig
@@ -424,6 +444,7 @@ interface TurbineState {
   // Presets
   presetNames: string[]
   loadPreset: (name: string) => void
+  loadLibrary: (name: string) => void
   activePreset: string | null
 
   // Computed physics update
@@ -451,30 +472,53 @@ interface TurbineState {
   deleteDesign: (name: string) => void
 }
 
-function computeBloomTier(cp: number, windSpeed: number): BloomTier {
-  const power = 0.5 * 1.225 * 1.0 * Math.pow(windSpeed, 3) * cp
+function computeBloomTier(cp: number, windSpeed: number, sweptArea = 1): BloomTier {
+  const power = 0.5 * 1.225 * sweptArea * Math.pow(windSpeed, 3) * cp
   if (power < 5) return 'dormant'
   if (power < 50) return 'seedling'
   if (power < 200) return 'flourishing'
   return 'radiant'
 }
 
-export function estimateCpFromCurve(points: Vec2[], bladeCount: number): number {
-  if (points.length < 2) return 0
-  const maxCamber = Math.max(...points.map(p => p.y))
-  const avgCamber = points.reduce((sum, p) => sum + p.y, 0) / points.length
-  const solidity = bladeCount * avgCamber * 2
+let _skipHistoryPush = false
 
-  const dragCp = Math.min(0.25, maxCamber * 0.8)
-  const liftCp = Math.min(0.42, (1 - maxCamber) * 0.5 * Math.min(solidity, 1))
-  return dragCp * 0.4 + liftCp * 0.6
+function materialFromDesign(design: SavedDesign): MaterialPreset {
+  if (design.bodyStyle === 'orbital' || design.sculptureModel?.family === 'orbital-cage') return 'orbital'
+  if (design.bodyStyle === 'glass' || design.sculptureModel) return 'glass'
+  return design.materialPreset
 }
 
-let _skipHistoryPush = false
+function curveFromReference(model: SculptureModel): Vec2[] {
+  const samples = model.profile?.length ? model.profile : [0.05, 0.18, 0.28, 0.16, 0.06]
+  const last = Math.max(1, samples.length - 1)
+  const count = Math.min(6, samples.length)
+  return Array.from({ length: count }, (_, index) => {
+    const source = Math.round(index * last / Math.max(1, count - 1))
+    const width = Math.abs(samples[source] ?? 0)
+    return { x: index / Math.max(1, count - 1), y: Math.max(0.02, Math.min(0.42, 0.06 + width * 0.28)) }
+  })
+}
 
 export const useTurbineStore = create<TurbineState>((set, get) => ({
   detailLayers: [],
   setDetailLayers: (detailLayers) => set({ detailLayers }),
+  referencePreview: null,
+  referenceNote: null,
+  setReference: (referencePreview, referenceNote) => set({ referencePreview, referenceNote }),
+  applyReference: (model) => {
+    const points = curveFromReference(model)
+    set({
+      materialPreset: model.family === 'orbital-cage' ? 'orbital' : 'glass',
+      bladePoints: points,
+      bladeHandles: points.map(() => ({ x: 0, y: 0 })),
+      bladeCount: model.count,
+      height: model.height,
+      twist: model.twist,
+      thickness: Math.min(0.5, Math.max(0.05, (model.radius - 0.32) / 1.1)),
+      activePreset: null,
+    })
+    get().updatePhysics()
+  },
   mode: 'draw',
   setMode: (mode) => set({ mode }),
 
@@ -656,13 +700,13 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
   setSymmetryMode: (mode) => set({ symmetryMode: mode }),
 
   height: 1.5,
-  setHeight: (h) => set({ height: h }),
+  setHeight: (h) => { set({ height: h }); get().updatePhysics() },
   twist: 0,
-  setTwist: (t) => set({ twist: t }),
+  setTwist: (t) => { set({ twist: t }); get().updatePhysics() },
   taper: 0,
   setTaper: (t) => set({ taper: t }),
   thickness: 0.15,
-  setThickness: (t) => set({ thickness: t }),
+  setThickness: (t) => { set({ thickness: t }); get().updatePhysics() },
 
   chordCurve: [{ x: 0, y: 1.0 }, { x: 1, y: 1.0 }],
   setChordCurve: (pts) => set({ chordCurve: pts }),
@@ -689,7 +733,9 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
   },
 
   materialPreset: 'teal-metal' as MaterialPreset,
-  setMaterialPreset: (preset) => set({ materialPreset: preset }),
+  setMaterialPreset: (preset) => { set({ materialPreset: preset }); get().updatePhysics() },
+  baseStyle: 'orbital',
+  setBaseStyle: (style) => set({ baseStyle: style }),
   neonConfig: { ...DEFAULT_NEON_CONFIG },
   setNeonConfig: (partial) => set(s => ({ neonConfig: { ...s.neonConfig, ...partial } })),
   bambooConfig: { ...DEFAULT_BAMBOO_CONFIG },
@@ -699,14 +745,20 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
   environmentConfig: { ...DEFAULT_ENVIRONMENT_CONFIG },
   setEnvironmentConfig: (partial) => set(s => ({ environmentConfig: { ...s.environmentConfig, ...partial } })),
   materialOverrides: {},
-  setMaterialOverride: (preset, partial) => set(s => ({
-    materialOverrides: { ...s.materialOverrides, [preset]: { ...(s.materialOverrides[preset] ?? {}), ...partial } }
-  })),
-  resetMaterialOverride: (preset) => set(s => {
-    const next = { ...s.materialOverrides }
-    delete next[preset]
-    return { materialOverrides: next }
-  }),
+  setMaterialOverride: (preset, partial) => {
+    set(s => ({
+      materialOverrides: { ...s.materialOverrides, [preset]: { ...(s.materialOverrides[preset] ?? {}), ...partial } }
+    }))
+    get().updatePhysics()
+  },
+  resetMaterialOverride: (preset) => {
+    set(s => {
+      const next = { ...s.materialOverrides }
+      delete next[preset]
+      return { materialOverrides: next }
+    })
+    get().updatePhysics()
+  },
 
   windSpeed: 6,
   setWindSpeed: (s) => { set({ windSpeed: s }); get().updatePhysics() },
@@ -729,19 +781,40 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
       get().updatePhysics()
     }
   },
+  loadLibrary: (name) => {
+    const item = LIBRARY.find(entry => entry.name === name)
+    if (!item) return
+    get().pushUndo()
+    set({
+      bladePoints: item.points.map(point => ({ ...point })),
+      bladeHandles: item.points.map(() => ({ x: 0, y: 0 })),
+      activePreset: item.name,
+      materialPreset: item.material,
+      bladeCount: item.bladeCount ?? get().bladeCount,
+      height: item.height ?? get().height,
+      twist: item.twist ?? get().twist,
+    })
+    get().updatePhysics()
+  },
 
   updatePhysics: () => {
-    const { bladePoints, bladeCount, windSpeed } = get()
-    const cp = estimateCpFromCurve(bladePoints, bladeCount)
-    const optimalTSR = (4 * Math.PI) / bladeCount
-    const sweptArea = 1.0
-    const power = 0.5 * 1.225 * sweptArea * Math.pow(windSpeed, 3) * cp
-    const tier = computeBloomTier(cp, windSpeed)
+    const { bladePoints, bladeCount, height, thickness, windSpeed, materialPreset, materialOverrides } = get()
+    const roughness = materialOverrides[materialPreset]?.roughness ?? MATERIAL_PRESETS[materialPreset].roughness
+    const rotor = rotorFromCurve(bladePoints, thickness, roughness)
+    const result = solveDMST({
+      windSpeed,
+      radius: rotor.radius,
+      height,
+      numBlades: bladeCount,
+      chord: rotor.chord,
+      tsr: 3.5,
+      cd0: rotor.cd0,
+    })
     set({
-      estimatedCp: cp,
-      currentTSR: optimalTSR,
-      powerOutput: power,
-      bloomTier: tier,
+      estimatedCp: result.cp,
+      currentTSR: 3.5,
+      powerOutput: result.power,
+      bloomTier: computeBloomTier(result.cp, windSpeed, 2 * rotor.radius * height),
     })
   },
 
@@ -785,6 +858,7 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
       thickness: s.thickness,
       symmetryMode: s.symmetryMode,
       materialPreset: s.materialPreset,
+      baseStyle: s.baseStyle,
       chordCurve: s.chordCurve.map(p => ({ ...p })),
       twistCurve: s.twistCurve.map(p => ({ ...p })),
       airfoilPreset: s.airfoilPreset,
@@ -802,6 +876,8 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
     get().pushUndo()
     set({
       detailLayers: design.detailLayers ?? [],
+      referencePreview: null,
+      referenceNote: null,
       bladePoints: design.bladePoints.map(p => ({ ...p })),
       bladeHandles: design.bladePoints.map(() => ({ x: 0, y: 0 })),
       bladeCount: design.bladeCount,
@@ -810,7 +886,8 @@ export const useTurbineStore = create<TurbineState>((set, get) => ({
       taper: design.taper,
       thickness: design.thickness,
       symmetryMode: design.symmetryMode,
-      materialPreset: design.materialPreset as MaterialPreset,
+      materialPreset: materialFromDesign(design),
+      baseStyle: design.baseStyle === 'glass' ? 'glass' : 'orbital',
       chordCurve: design.chordCurve.map(p => ({ ...p })),
       twistCurve: design.twistCurve.map(p => ({ ...p })),
       airfoilPreset: design.airfoilPreset ?? 'symmetric',

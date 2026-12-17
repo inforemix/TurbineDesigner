@@ -1,24 +1,29 @@
 import { useState, useMemo } from 'react'
-import { useTurbineStore } from '../../stores/turbineStore'
+import { MATERIAL_PRESETS, useTurbineStore } from '../../stores/turbineStore'
 import { solveDMST } from '../../physics/dmst'
+import { rotorFromCurve } from '../../utils/rotor'
 
 export default function PhysicsDashboardCompact() {
   const [open, setOpen] = useState(true)
-  const { windSpeed, bladeCount, height, thickness, bloomTier } = useTurbineStore()
+  const { windSpeed, bladeCount, height, thickness, bloomTier, bladePoints, materialPreset, materialOverrides } = useTurbineStore()
 
-  const radius = 0.5
-  const chord = thickness * 2 + 0.05
+  const roughness = materialOverrides[materialPreset]?.roughness ?? MATERIAL_PRESETS[materialPreset].roughness
+  const rotor = rotorFromCurve(bladePoints, thickness, roughness)
+  const radius = rotor.radius
+  const chord = rotor.chord
+  const rotorHeight = height
 
   const dmstInput = useMemo(
     () => ({
-      windSpeed: Math.max(windSpeed, 0.5),
+      windSpeed,
       radius,
       height,
       numBlades: bladeCount,
       chord,
       tsr: 3.5,
+      cd0: rotor.cd0,
     }),
-    [windSpeed, height, bladeCount, chord]
+    [windSpeed, height, bladeCount, chord, radius, rotor.cd0]
   )
 
   const result = useMemo(() => solveDMST(dmstInput), [dmstInput])
@@ -47,7 +52,7 @@ export default function PhysicsDashboardCompact() {
       <button
         onClick={() => setOpen(o => !o)}
         title="Physics Dashboard"
-        className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg transition-all border shadow-md backdrop-blur-md ${
+        className={`w-8 h-8 rounded-xl flex items-center justify-center text-lg transition-all border shadow-md backdrop-blur-md ${
           open
             ? 'bg-amber-500/30 border-amber-400/60 text-amber-300 shadow-amber-500/20'
             : 'bg-card/80 border-border/60 text-muted-foreground hover:bg-card hover:text-foreground hover:border-border'
@@ -66,7 +71,7 @@ export default function PhysicsDashboardCompact() {
               className="text-muted-foreground hover:text-foreground transition-colors text-sm px-1">✕</button>
           </div>
 
-          <div className="p-4 flex flex-col gap-4">
+          <div className="p-3 flex flex-col gap-3">
 
             {/* Status & Power Card */}
             <div className="grid grid-cols-2 gap-3">
@@ -144,7 +149,7 @@ export default function PhysicsDashboardCompact() {
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Swept Area</span>
-                  <span className="font-mono font-bold text-foreground">{(2 * radius * height).toFixed(2)} m²</span>
+                  <span className="font-mono font-bold text-foreground">{(2 * radius * rotorHeight).toFixed(2)} m²</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Blades</span>

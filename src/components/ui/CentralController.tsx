@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect, useState } from 'react'
+import { useRef, useCallback, useState } from 'react'
 import { useTurbineStore } from '../../stores/turbineStore'
 import { useThemeStore } from '../../stores/themeStore'
 
@@ -239,35 +239,11 @@ export default function CentralController() {
   const { theme } = useThemeStore()
   const isLight = theme === 'light'
 
-  const [collapsed, setCollapsed] = useState(false)
-  const [autoCompact, setAutoCompact] = useState(false)
-  const userCollapsedRef = useRef(false)
-
-  useEffect(() => {
-    const syncCompactState = () => {
-      const shouldCollapse = window.innerHeight < 700 || (window.innerWidth < 768 && window.innerHeight < 760)
-      setAutoCompact(shouldCollapse)
-      if (shouldCollapse) {
-        setCollapsed(true)
-      } else {
-        setCollapsed(userCollapsedRef.current)
-      }
-    }
-
-    syncCompactState()
-    window.addEventListener('resize', syncCompactState)
-    return () => window.removeEventListener('resize', syncCompactState)
-  }, [])
-
   const panelBg = isLight ? 'rgba(255,255,255,0.97)' : 'rgba(8,12,22,0.96)'
   const panelBorder = isLight ? '1px solid rgba(13,148,136,0.25)' : '1px solid rgba(45,212,191,0.12)'
   const panelShadow = isLight
     ? '0 4px 24px rgba(0,0,0,0.1), 0 0 32px rgba(13,148,136,0.06)'
     : '0 4px 32px rgba(0,0,0,0.5), 0 0 40px rgba(45,212,191,0.03)'
-
-  const pillBg = isLight ? 'rgba(248,250,252,0.92)' : 'rgba(10,14,26,0.8)'
-  const pillColor = isLight ? 'rgba(13,148,136,0.85)' : 'rgba(45,212,191,0.4)'
-  const pillBorder = isLight ? '1px solid rgba(13,148,136,0.22)' : '1px solid rgba(45,212,191,0.1)'
 
   const tealColor = isLight ? '#0d9488' : '#2dd4bf'
   const tealGlow = isLight ? '#2dd4bf' : '#5eead4'
@@ -275,26 +251,7 @@ export default function CentralController() {
   const indigoColor = isLight ? '#4f46e5' : '#818cf8'
 
   return (
-    <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex flex-col items-center gap-1 max-w-[calc(100vw-1rem)]">
-      {/* Toggle pill */}
-      <button
-        onClick={() => {
-          if (autoCompact) return
-          setCollapsed(v => {
-            const next = !v
-            userCollapsedRef.current = next
-            return next
-          })
-        }}
-        className="h-8 px-4 rounded-full text-xs uppercase tracking-widest font-semibold transition-all flex items-center"
-        style={{ background: pillBg, color: pillColor, border: pillBorder }}
-        title={autoCompact ? 'Controls are collapsed automatically on short screens' : 'Toggle controls'}
-      >
-        {autoCompact ? '▴ compact' : collapsed ? '▴ controls' : '▾ controls'}
-      </button>
-
-      {/* Main controller panel */}
-      {!collapsed && (
+    <div className="absolute top-12 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex flex-col items-center gap-1 max-w-[calc(100vw-1rem)]">
         <div
           className="flex items-center gap-2 px-3 py-2.5 rounded-2xl overflow-x-auto shrink-0"
           style={{
@@ -359,7 +316,6 @@ export default function CentralController() {
             isLight={isLight}
           />
         </div>
-      )}
     </div>
   )
 }

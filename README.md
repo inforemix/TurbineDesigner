@@ -1,4 +1,4 @@
-# TurbineDesigner v1.1
+# TurbineDesigner v1.5
 
 An interactive 3D designer for Vertical-Axis Wind Turbine (VAWT) visualization and optimization. This application allows engineers and designers to experiment with blade geometry, airfoil profiles, and turbine configurations in real-time with dynamic physics calculations.
 
@@ -12,6 +12,8 @@ An interactive 3D designer for Vertical-Axis Wind Turbine (VAWT) visualization a
 - **Physics Simulation**: Real-time aerodynamic calculations including tip-speed-ratio optimization
 - **Multiple Visualization Modes**: Full viewer, mini preview, side-view canvas with airfoil cross-sections
 - **Theme Support**: Dark/light mode with saved preferences
+- **Materials**: Orbital and Glass are finishes on the drawn side profile, and either one can be the base under the rotor. The same loft is what you see, export as GLB, and score for wind yield.
+- **Scene**: The ground is a 16 m TreeGen meadow. The scene menu keeps the section layout and follows the app light and dark theme. Oak, pine, mixed woodland, African baobab, coast redwood, and jacaranda are listed. Three mixed trees are the default.
 
 ## Architecture
 

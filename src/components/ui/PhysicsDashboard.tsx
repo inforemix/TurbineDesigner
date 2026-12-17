@@ -4,8 +4,9 @@
  * Shown in the right sidebar during "view" mode.
  */
 import { useMemo } from 'react'
-import { useTurbineStore } from '../../stores/turbineStore'
+import { MATERIAL_PRESETS, useTurbineStore } from '../../stores/turbineStore'
 import { solveDMST, computePowerCurve } from '../../physics/dmst'
+import { rotorFromCurve } from '../../utils/rotor'
 import { Card, CardContent, CardHeader, CardTitle } from './card'
 import { Badge } from './badge'
 import { Label } from './label'
@@ -93,22 +94,24 @@ function MetricRow({
 }
 
 export default function PhysicsDashboard() {
-  const { windSpeed, bladeCount, height, thickness } = useTurbineStore()
+  const { windSpeed, bladeCount, height, thickness, bladePoints, materialPreset, materialOverrides } = useTurbineStore()
 
-  // Derive rotor geometry from store params
-  const radius = 0.5 // normalised to 1m diameter — scale with height
-  const chord = thickness * 2 + 0.05
+  const roughness = materialOverrides[materialPreset]?.roughness ?? MATERIAL_PRESETS[materialPreset].roughness
+  const rotor = rotorFromCurve(bladePoints, thickness, roughness)
+  const radius = rotor.radius
+  const chord = rotor.chord
 
   const dmstInput = useMemo(
     () => ({
-      windSpeed: Math.max(windSpeed, 0.5),
+      windSpeed,
       radius,
       height,
       numBlades: bladeCount,
       chord,
-      tsr: 3.5, // operating TSR
+      tsr: 3.5,
+      cd0: rotor.cd0,
     }),
-    [windSpeed, height, bladeCount, chord]
+    [windSpeed, height, bladeCount, chord, radius, rotor.cd0]
   )
 
   const result = useMemo(() => solveDMST(dmstInput), [dmstInput])

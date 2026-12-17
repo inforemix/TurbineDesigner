@@ -6,9 +6,10 @@ const blank = Array<number>(PROFILE_SAMPLES).fill(0)
 const width = 200
 const height = 144
 
-export default function SculptureSketch({ profile, onChange }: {
+export default function SculptureSketch({ profile, onChange, hint }: {
   profile?: number[]
   onChange: (profile: number[]) => void
+  hint?: string
 }) {
   const stroke = useRef<{ pointer: number; row: number | null; value: number; samples: number[] } | null>(null)
   const samples = profile ?? blank
@@ -43,7 +44,7 @@ export default function SculptureSketch({ profile, onChange }: {
         <Button size="sm" variant="ghost" disabled={!profile} onClick={() => onChange([])}>Clear sketch</Button>
       </div>
       <p className="mb-2 text-xs leading-relaxed text-muted-foreground">
-        Draw from base to tip. Left pulls inward and right pushes outward from the layer’s preset.
+        {hint ?? 'Draw from base to tip. Left pulls inward and right pushes outward from the layer’s preset.'}
       </p>
       <svg
         viewBox={`0 0 ${width} ${height}`}

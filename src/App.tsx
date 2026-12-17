@@ -39,9 +39,9 @@ export default function App() {
             <>
               <div className="hidden md:flex md:flex-col w-56 lg:w-64 bg-card border-r border-border shrink-0">
                 <ScrollArea className="flex-1">
-                  <div className="p-3 lg:p-4 space-y-5 lg:space-y-6">
+                  <div className="p-2.5 space-y-4">
                     <PresetBrowser />
-                    <div className="border-t border-border pt-5 lg:pt-6">
+                      <div className="border-t border-border pt-4">
                       <BladeSectionStacker />
                     </div>
                   </div>
@@ -75,7 +75,7 @@ export default function App() {
           )}
 
           {/* Main Canvas Area */}
-          <div className="flex-1 flex flex-col overflow-hidden p-2 sm:p-3 md:p-3 lg:p-4 gap-2 sm:gap-3 min-w-0">
+          <div className="flex-1 flex flex-col overflow-hidden p-1.5 sm:p-2 gap-1.5 min-w-0">
             <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg border border-border bg-background">
               {/* Keep one sized scene mounted so every model view uses the current geometry. */}
               <div className={`absolute inset-0 ${isDrawing ? 'invisible pointer-events-none' : ''}`} aria-hidden={isDrawing}>
@@ -121,13 +121,13 @@ export default function App() {
 
               <div className="hidden lg:flex lg:flex-col w-72 xl:w-80 bg-card border-l border-border shrink-0">
                 <ScrollArea className="flex-1">
-                  <div className="p-3 xl:p-4 space-y-5 xl:space-y-6">
+                  <div className="p-2.5 space-y-4">
                     <ParameterPanel />
-                    <div className="border-t border-border pt-5 xl:pt-6">
+                    <div className="border-t border-border pt-4">
                       <AirfoilSelector />
                     </div>
                     {mode === 'draw' && (
-                      <div className="border-t border-border pt-5 xl:pt-6">
+                      <div className="border-t border-border pt-4">
                         <BladeSectionEditor />
                       </div>
                     )}
@@ -165,11 +165,9 @@ export default function App() {
 
 function CanvasHint({ text }: { text: string }) {
   return (
-    <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none z-10 px-2 w-full flex justify-center">
-      <div className="bg-card/90 backdrop-blur-md rounded-full px-3 sm:px-4 py-1.5 sm:py-2 border border-border text-[9px] sm:text-[10px] text-muted-foreground shadow-lg whitespace-nowrap">
-        {text}
-      </div>
-    </div>
+    <p className="absolute top-3 right-3 z-10 pointer-events-none text-[12px] text-muted-foreground">
+      {text}
+    </p>
   )
 }
 
@@ -181,7 +179,7 @@ function MobilePresetDrawer() {
       <Button
         onClick={() => setOpen(!open)}
         variant="outline"
-        className="w-full font-semibold text-sm h-10 border-border"
+        className="w-full font-semibold text-sm h-8 border-border"
       >
         {open ? '✕ Hide Presets' : '📋 Show Presets'}
       </Button>

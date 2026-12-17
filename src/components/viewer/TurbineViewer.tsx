@@ -9,6 +9,9 @@ import { catmullRomSplineWithHandles, sampleCurve } from '../../utils/spline'
 import { resolveProfileData, halfThickNorm } from '../../utils/airfoil'
 import SceneControls from './SceneControls'
 import PhysicsDashboardCompact from '../ui/PhysicsDashboardCompact'
+import TreeGrove from './TreeGrove'
+import TreeGround from './TreeGround'
+import BaseSupport from './BaseSupport'
 
 function easeOutCubic(t: number) { return 1 - Math.pow(1 - t, 3) }
 function easeOutBack(t: number) { const c1 = 1.70158; const c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2) }
@@ -387,6 +390,22 @@ function SculptureDetail({ layer, height }: { layer: DetailLayer; height: number
   return <primitive object={mesh} />
 }
 
+function applyOilSlick(material: THREE.MeshPhysicalMaterial, strength: number) {
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+        float iridFresnel = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 1.35);
+        float iridBand = iridFresnel * 1.4 + vViewPosition.y * 0.22;
+        vec3 iridTint = 0.5 + 0.5 * cos(6.28318 * (iridBand + vec3(0.0, 0.33, 0.67)));
+        outgoingLight = mix(outgoingLight, outgoingLight * iridTint + iridTint * 0.55, ${Math.min(0.82, 0.35 + strength * 0.45).toFixed(3)});
+        #include <opaque_fragment>
+      `,
+    )
+  }
+  material.customProgramCacheKey = () => `oilslick-${strength.toFixed(2)}`
+}
+
 function TurbineMesh() {
   const groupRef = useRef<THREE.Group>(null)
   const shaftRef = useRef<THREE.Mesh>(null)
@@ -602,7 +621,7 @@ function TurbineMesh() {
       })
     }
     const transparent = matConfig.transparent || matConfig.opacity < 1
-    return new THREE.MeshPhysicalMaterial({
+    const material = new THREE.MeshPhysicalMaterial({
       color: matConfig.color,
       metalness: matConfig.metalness,
       roughness: matConfig.roughness,
@@ -613,7 +632,12 @@ function TurbineMesh() {
       side: THREE.DoubleSide,
       clearcoat: matConfig.clearcoat ?? 0,
       clearcoatRoughness: 0.2,
+      iridescence: matConfig.iridescence ?? 0,
+      iridescenceIOR: 1.8,
+      iridescenceThicknessRange: [120, 480],
     })
+    if ((matConfig.iridescence ?? 0) > 0.4) applyOilSlick(material, matConfig.iridescence ?? 1)
+    return material
   }, [matConfig, materialPreset, isNeonShader, neonUniforms, isBambooShader, bambooUniforms])
 
   const wireframeMaterial = useMemo(() => new THREE.MeshBasicMaterial({
@@ -762,7 +786,7 @@ function TurbineMesh() {
               geometry={geo}
               material={bladeMaterial}
             />
-            {!isNeonShader && !isBambooShader && <mesh geometry={geo} material={wireframeMaterial} />}
+            {!isNeonShader && !isBambooShader && !matConfig.transparent && <mesh geometry={geo} material={wireframeMaterial} />}
           </group>
         ))}
 
@@ -788,7 +812,8 @@ function TurbineMesh() {
         </group>
       </group>
 
-      {/* Bottom base disk - static, no rotation */}
+      {/* Orbital or Glass plinth — stays put while the rotor spins */}
+      <BaseSupport y={height * 0.2} />
       <mesh position={[0, height * 0.25, 0]} rotation={[Math.PI / 2, 0, 0]} material={strutMaterial}>
         <torusGeometry args={[0.18, 0.012, 8, 32]} />
       </mesh>
@@ -932,85 +957,6 @@ function WindParticles() {
   )
 }
 
-function GroundPlane() {
-  const { environmentConfig } = useTurbineStore()
-
-  // Simple procedural terrain shader for natural grass variation
-  const grassMaterial = useMemo(() => {
-    const baseColor = new THREE.Color(environmentConfig.groundColor)
-    const darkColor = baseColor.clone().multiplyScalar(0.6)
-    const rawLight = baseColor.clone().multiplyScalar(1.3)
-    const lightColor = new THREE.Color(
-      Math.min(1, rawLight.r),
-      Math.min(1, rawLight.g),
-      Math.min(1, rawLight.b)
-    )
-
-    return new THREE.ShaderMaterial({
-      uniforms: {
-        uDarkColor: { value: darkColor },
-        uLightColor: { value: lightColor },
-        uBrightColor: { value: baseColor },
-        uVariation: { value: environmentConfig.groundColorVariation },
-      },
-    vertexShader: `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uDarkColor;
-      uniform vec3 uLightColor;
-      uniform vec3 uBrightColor;
-      uniform float uVariation;
-      varying vec2 vUv;
-
-      // Simple noise function
-      float noise(vec2 p) {
-        vec2 i = floor(p * 8.0);
-        vec2 f = fract(p * 8.0);
-        f = f * f * (3.0 - 2.0 * f);
-        float n = mix(
-          mix(sin(i.x * 12.9898 + i.y * 78.233) * 43758.5453, sin((i.x+1.0) * 12.9898 + i.y * 78.233) * 43758.5453, f.x),
-          mix(sin(i.x * 12.9898 + (i.y+1.0) * 78.233) * 43758.5453, sin((i.x+1.0) * 12.9898 + (i.y+1.0) * 78.233) * 43758.5453, f.x),
-          f.y
-        );
-        return fract(n) * 0.5 + 0.5;
-      }
-
-      void main() {
-        float dist = length(vUv - 0.5);
-        float n = noise(vUv);
-        float pattern = sin(dist * 15.0) * 0.3 + n * uVariation;
-        vec3 baseColor = mix(uDarkColor, uLightColor, dist < 0.4 ? 1.0 - dist / 0.4 : 0.0);
-        baseColor = mix(baseColor, uBrightColor, dist > 0.4 && dist < 0.5 ? (0.5 - dist) * 10.0 : 0.0);
-        baseColor = mix(baseColor, mix(uDarkColor, uLightColor, 0.3), dist >= 0.5 ? 1.0 : 0.0);
-        gl_FragColor = vec4(baseColor * (0.85 + pattern * 0.15), 1.0);
-      }
-    `,
-      side: THREE.DoubleSide,
-    })
-  }, [environmentConfig.groundColor, environmentConfig.groundColorVariation])
-
-  return (
-    <>
-      {/* Wide flat grass terrain with subtle procedural variation */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
-        <planeGeometry args={[60, 60]} />
-        <primitive object={grassMaterial} />
-      </mesh>
-      {/* Concrete/dirt base pad under turbine */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <circleGeometry args={[0.28, 32]} />
-        <meshStandardMaterial color="#8a8070" roughness={0.95} metalness={0.05} />
-      </mesh>
-    </>
-  )
-}
-
-// Expose canvas ref for PNG export
 export let turbineCanvasRef: HTMLCanvasElement | null = null
 export let turbineSceneRef: THREE.Scene | null = null
 export let turbineGLRef: THREE.WebGLRenderer | null = null
@@ -1070,17 +1016,22 @@ function SkyComponent() {
 }
 
 // ── Smart OrbitControls: pause auto-rotate while dragging ─────────────────────
+function TurbineContent() {
+  return <TurbineMesh />
+}
+
 function SmartOrbitControls({ isTransitioning }: { isTransitioning: boolean }) {
   const [isDragging, setIsDragging] = useState(false)
   const { height } = useTurbineStore()
   const target: [number, number, number] = [0, height * 0.65, 0]
+  const far = 32
 
   return (
     <OrbitControls
       enableDamping
       dampingFactor={0.05}
       minDistance={1}
-      maxDistance={6}
+      maxDistance={far}
       target={target}
       maxPolarAngle={Math.PI / 2}
       autoRotate={!isDragging}
@@ -1115,7 +1066,7 @@ export default function TurbineViewer({ core = false, active = true }: {
     <div className="w-full h-full relative">
       <Canvas
         frameloop={active ? 'always' : 'demand'}
-        camera={{ position: [1.8, 1.6, 1.8], fov: 45, near: 0.01, far: 500 }}
+        camera={{ position: [2.8, 1.9, 2.8], fov: 42, near: 0.01, far: 500 }}
         gl={glConfig}
         shadows="soft"
       >
@@ -1137,10 +1088,10 @@ export default function TurbineViewer({ core = false, active = true }: {
           shadow-mapSize-height={2048}
           shadow-camera-near={0.5}
           shadow-camera-far={50}
-          shadow-camera-left={-8}
-          shadow-camera-right={8}
-          shadow-camera-top={8}
-          shadow-camera-bottom={-8}
+          shadow-camera-left={-14}
+          shadow-camera-right={14}
+          shadow-camera-top={14}
+          shadow-camera-bottom={-14}
         />
         {/* Sky hemisphere fill — blue sky top, green ground bounce */}
         <hemisphereLight args={['#87ceeb', '#4a8024', 0.8]} />
@@ -1150,10 +1101,11 @@ export default function TurbineViewer({ core = false, active = true }: {
         <BloomTransitionOverlay />
 
         <Float speed={0.5} rotationIntensity={0} floatIntensity={0}>
-          <TurbineMesh />
+          <TurbineContent />
         </Float>
         <WindParticles />
-        <GroundPlane />
+        <TreeGround />
+        <TreeGrove />
         <ContactShadows position={[0, 0, 0]} opacity={0.5} scale={6} blur={2} far={4} color="#1a3d08" />
 
         {active && <SmartOrbitControls isTransitioning={isTransitioning} />}
@@ -1161,7 +1113,7 @@ export default function TurbineViewer({ core = false, active = true }: {
 
       {/* Scene controls icon — top-left overlay */}
       <SceneControls />
-      {/* Physics dashboard icon — top-right overlay */}
+      {/* Studio keeps yield in its own panel so the sculpture stays visible. */}
       {!core && <PhysicsDashboardCompact />}
     </div>
   )

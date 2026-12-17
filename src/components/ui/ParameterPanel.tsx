@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTurbineStore, type BloomTier, type SymmetryMode, type MaterialPreset, MATERIAL_PRESETS, type NeonPattern, type BambooPattern, type QuantumFlowType, type MaterialConfig } from '../../stores/turbineStore'
+import type { BaseStyle } from '../../utils/baseSupport'
 import DistributionEditor from './DistributionEditor'
 import { Slider } from './slider'
 import { Button } from './button'
@@ -86,6 +87,7 @@ async function handleExportGLB() {
     customNacaT: store.customNacaT,
     materialPreset: store.materialPreset,
     materialOverrides: store.materialOverrides,
+    baseStyle: store.baseStyle,
   })
   const blob = await exportToGLB(group)
   const url = URL.createObjectURL(blob)
@@ -120,6 +122,7 @@ export default function ParameterPanel() {
     isSpinning, setIsSpinning,
     symmetryMode, setSymmetryMode,
     materialPreset, setMaterialPreset,
+    baseStyle, setBaseStyle,
     materialOverrides, setMaterialOverride, resetMaterialOverride,
     neonConfig, setNeonConfig,
     bambooConfig, setBambooConfig,
@@ -135,11 +138,11 @@ export default function ParameterPanel() {
   const tier = TIER_CONFIG[bloomTier]
 
   return (
-    <div className="flex flex-col gap-4 h-full overflow-y-auto">
+    <div className="flex flex-col gap-3 h-full overflow-y-auto">
 
       {/* ── Bloom Status Card ──────────────────────────────────────────── */}
       <div
-        className="rounded-xl p-4 border backdrop-blur-sm sticky top-0"
+        className="rounded-lg p-3 border backdrop-blur-sm sticky top-0"
         style={{
           borderColor: tier.color + '40',
           background: `linear-gradient(135deg, ${tier.color}12, ${tier.color}06)`,
@@ -176,7 +179,7 @@ export default function ParameterPanel() {
             <button
               key={n}
               onClick={() => setBladeCount(n)}
-              className={`flex-1 h-10 rounded-lg text-xs font-semibold transition-all border ${
+              className={`flex-1 h-8 rounded-lg text-xs font-semibold transition-all border ${
                 bladeCount === n
                   ? 'bg-teal/30 text-teal border-teal/40 shadow-sm'
                   : 'bg-secondary/50 text-muted-foreground hover:bg-secondary hover:border-teal/30'
@@ -197,7 +200,7 @@ export default function ParameterPanel() {
               key={opt.value}
               onClick={() => setSymmetryMode(opt.value)}
               title={opt.desc}
-              className={`flex-1 h-10 rounded-lg text-xs font-semibold transition-all border ${
+              className={`flex-1 h-8 rounded-lg text-xs font-semibold transition-all border ${
                 symmetryMode === opt.value
                   ? 'bg-bloom-violet/30 text-bloom-violet border-bloom-violet/40 shadow-sm'
                   : 'bg-secondary/50 text-muted-foreground hover:bg-secondary hover:border-bloom-violet/30'
@@ -276,8 +279,9 @@ export default function ParameterPanel() {
         <ParamSlider label="Wind Speed" value={windSpeed} min={0} max={25} step={0.5} onChange={setWindSpeed} unit=" m/s" />
       </div>
 
-      <Separator className="bg-border/20 my-3" />
+      <Separator className="bg-border/20 my-2" />
       <ExtrusionControls />
+      <BasePicker style={baseStyle} onChange={setBaseStyle} />
 
       {/* ── Material (view mode only) ─────────────────────────────────── */}
       {mode === 'view' && (
@@ -293,7 +297,7 @@ export default function ParameterPanel() {
                 {/* Metals Dropdown */}
                 <div className="relative group">
                   <button
-                    className={`w-full h-10 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 border ${
+                    className={`w-full h-8 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 border ${
                       ['teal-metal', 'brushed-steel', 'matte-white'].includes(materialPreset)
                         ? 'bg-teal/30 text-teal border-teal/40 shadow-sm'
                         : 'bg-secondary/50 text-muted-foreground hover:bg-secondary hover:border-teal/30'
@@ -331,7 +335,7 @@ export default function ParameterPanel() {
                 {/* Neon Shader */}
                 <button
                   onClick={() => setMaterialPreset('neon-shader')}
-                  className={`h-10 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 border ${
+                  className={`h-8 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 border ${
                     materialPreset === 'neon-shader'
                       ? 'bg-violet-500/20 text-violet-300 border-violet-400/50 shadow-sm'
                       : 'bg-secondary/50 text-muted-foreground hover:bg-secondary hover:border-teal/30'
@@ -348,7 +352,7 @@ export default function ParameterPanel() {
                 {/* Bamboo Shader */}
                 <button
                   onClick={() => setMaterialPreset('bamboo-shader')}
-                  className={`h-10 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 border ${
+                  className={`h-8 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 border ${
                     materialPreset === 'bamboo-shader'
                       ? 'bg-green-700/20 text-green-300 border-green-600/50 shadow-sm'
                       : 'bg-secondary/50 text-muted-foreground hover:bg-secondary hover:border-teal/30'
@@ -362,7 +366,7 @@ export default function ParameterPanel() {
                 {/* Quantum Shader */}
                 <button
                   onClick={() => setMaterialPreset('quantum-shader')}
-                  className={`h-10 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 border ${
+                  className={`h-8 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 border ${
                     materialPreset === 'quantum-shader'
                       ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/50 shadow-sm'
                       : 'bg-secondary/50 text-muted-foreground hover:bg-secondary hover:border-teal/30'
@@ -376,7 +380,7 @@ export default function ParameterPanel() {
 
               {/* Third row: Other materials */}
               <div className="grid grid-cols-2 gap-2">
-                {['copper-patina', 'frosted-glass'].map((key) => {
+                {['copper-patina', 'frosted-glass', 'orbital', 'glass'].map((key) => {
                   const mat = MATERIAL_PRESETS[key as MaterialPreset]
                   const ov = materialOverrides[key as MaterialPreset] ?? {}
                   const swatchColor = ov.color ?? mat.color
@@ -384,7 +388,7 @@ export default function ParameterPanel() {
                     <button
                       key={key}
                       onClick={() => setMaterialPreset(key as MaterialPreset)}
-                      className={`h-10 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 border ${
+                      className={`h-8 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 border ${
                         materialPreset === key
                           ? 'bg-teal/30 text-teal border-teal/40 shadow-sm'
                           : 'bg-secondary/50 text-muted-foreground hover:bg-secondary hover:border-teal/30'
@@ -639,6 +643,30 @@ export default function ParameterPanel() {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+function BasePicker({ style, onChange }: { style: BaseStyle, onChange: (style: BaseStyle) => void }) {
+  return (
+    <div className="flex flex-col gap-2 pt-3">
+      <Label className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Base</Label>
+      <div className="grid grid-cols-2 gap-2">
+        {(['orbital', 'glass'] as const).map(option => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => onChange(option)}
+            className={`h-8 rounded-lg border text-xs font-semibold capitalize ${
+              style === option
+                ? 'bg-teal/30 text-teal border-teal/40'
+                : 'bg-secondary/50 text-muted-foreground hover:bg-secondary hover:border-teal/30'
+            }`}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

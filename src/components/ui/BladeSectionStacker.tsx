@@ -132,7 +132,7 @@ export default function BladeSectionStacker() {
             key={p.key}
             title={p.title}
             onClick={() => loadSectionPreset(p.key)}
-            className={`h-10 px-3 rounded-lg text-xs font-semibold border transition-all hover:opacity-90 flex items-center justify-center ${p.color}`}
+            className={`h-8 px-3 rounded-lg text-xs font-semibold border transition-all hover:opacity-90 flex items-center justify-center ${p.color}`}
           >
             {p.label}
           </button>
@@ -189,7 +189,7 @@ export default function BladeSectionStacker() {
 
       <button
         onClick={addBladeSection}
-        className="w-full h-10 rounded-lg border border-dashed border-teal/30 text-xs text-teal/60
+        className="w-full h-8 rounded-lg border border-dashed border-teal/30 text-xs text-teal/60
           hover:border-teal/60 hover:text-teal transition-all font-semibold tracking-wide flex items-center justify-center"
       >
         + Add Section
